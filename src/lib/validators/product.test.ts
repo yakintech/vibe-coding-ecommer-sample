@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productInputSchema } from "./product";
+import { productInputSchema, productSlugSchema } from "./product";
 
 const base = {
   name: "Siyah Basic Tişört",
@@ -38,5 +38,22 @@ describe("productInputSchema", () => {
 
   it("rejects fractional prices", () => {
     expect(productInputSchema.safeParse({ ...base, basePrice: 349.9 }).success).toBe(false);
+  });
+});
+
+describe("productSlugSchema", () => {
+  it("accepts a slug as slugify produces it", () => {
+    expect(productSlugSchema.safeParse("siyah-basic-tisort").success).toBe(true);
+  });
+
+  it.each(["", "Siyah", "siyah--tisort", "-siyah", "siyah tisort", "a".repeat(121)])(
+    "rejects %j",
+    (slug) => {
+      expect(productSlugSchema.safeParse(slug).success).toBe(false);
+    },
+  );
+
+  it("rejects values that are not strings", () => {
+    expect(productSlugSchema.safeParse({ $ne: null }).success).toBe(false);
   });
 });
