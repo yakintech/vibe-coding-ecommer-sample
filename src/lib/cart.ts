@@ -1,0 +1,60 @@
+/** The most units of one variant a cart line can hold. */
+export const MAX_QUANTITY_PER_LINE = 10;
+
+/** The most distinct lines (variants) a cart can hold. */
+export const MAX_CART_LINES = 50;
+
+/** An abandoned guest cart is deleted this long after its last change. Matches the cookie lifetime. */
+export const GUEST_CART_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+export type CartLine = { sku: string; quantity: number };
+
+/**
+ * Why an add was refused. No code carries a stock count. Refusing instead of
+ * trimming the quantity still lets a caller find the stock of a variant with
+ * fewer than `MAX_QUANTITY_PER_LINE` units by trying quantities; rate limiting
+ * the endpoint that calls this is what bounds that.
+ */
+export type AddToCartRejection =
+  | "out-of-stock"
+  | "insufficient-stock"
+  | "line-limit-reached"
+  | "cart-full";
+
+export type AddToCartPlan =
+  | { ok: true; action: "increment" | "append"; quantity: number }
+  | { ok: false; reason: AddToCartRejection };
+
+/** The highest quantity a line of this variant may reach. */
+export function maxLineQuantity(stock: number): number {
+  return Math.min(MAX_QUANTITY_PER_LINE, stock);
+}
+
+/**
+ * Decides what adding `quantity` of `sku` does to a cart with these lines:
+ * raise the existing line, append a new one, or refuse. On success `quantity`
+ * is the line's new total.
+ */
+export function planAddToCart(
+  lines: readonly CartLine[],
+  sku: string,
+  quantity: number,
+  stock: number,
+): AddToCartPlan {
+  if (stock <= 0) return { ok: false, reason: "out-of-stock" };
+
+  const existing = lines.find((line) => line.sku === sku);
+  const total = (existing?.quantity ?? 0) + quantity;
+
+  // Checked before stock, so a total above the per-line cap says nothing about stock.
+  if (total > MAX_QUANTITY_PER_LINE) return { ok: false, reason: "line-limit-reached" };
+  if (total > stock) return { ok: false, reason: "insufficient-stock" };
+  if (!existing && lines.length >= MAX_CART_LINES) return { ok: false, reason: "cart-full" };
+
+  return { ok: true, action: existing ? "increment" : "append", quantity: total };
+}
+
+/** Total number of units in the cart, across all lines. */
+export function countCartItems(lines: readonly CartLine[]): number {
+  return lines.reduce((sum, line) => sum + line.quantity, 0);
+}
