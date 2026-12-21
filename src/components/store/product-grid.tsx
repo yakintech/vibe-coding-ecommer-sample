@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { CATEGORY_LABELS } from "@/lib/catalog";
 import { formatPrice } from "@/lib/money";
@@ -18,12 +19,14 @@ export async function ProductGrid() {
     <ul className={gridClass}>
       {products.map((product) => (
         <li key={product.id}>
-          <div className="aspect-square rounded-lg bg-zinc-100" />
-          <p className="mt-3 text-xs text-zinc-500">{CATEGORY_LABELS[product.category]}</p>
-          <h2 className="font-medium">{product.name}</h2>
-          <p className="mt-1 text-sm">
-            {product.inStock ? formatPrice(product.priceFrom) : "Tükendi"}
-          </p>
+          <Link href={`/urun/${product.slug}`} className="group block">
+            <div className="aspect-square rounded-lg bg-zinc-100" />
+            <p className="mt-3 text-xs text-zinc-500">{CATEGORY_LABELS[product.category]}</p>
+            <h2 className="font-medium group-hover:underline">{product.name}</h2>
+            <p className="mt-1 text-sm">
+              {product.inStock ? formatPrice(product.priceFrom) : "Tükendi"}
+            </p>
+          </Link>
         </li>
       ))}
     </ul>

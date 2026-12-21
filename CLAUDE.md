@@ -13,6 +13,7 @@ Tişört ve çorap satan, orta büyüklükte bir e-ticaret sitesi. Vitrin (müş
 - **Vitest** — birim testleri
 - Paket yöneticisi: **pnpm**
 - Arayüz dili Türkçe, para birimi TRY. Kod, değişken adları ve commit mesajları İngilizce.
+- Vitrin adresleri de Türkçedir (`/urun/[slug]`); `app/(store)` altındaki klasör adları adresi izler.
 
 ### Henüz karar verilmeyenler
 
@@ -25,16 +26,32 @@ pnpm dev          # geliştirme sunucusu (http://localhost:3000)
 pnpm build        # production build
 pnpm lint         # ESLint
 pnpm typecheck    # next typegen && tsc --noEmit
-pnpm test         # Vitest (src/**/*.test.ts)
+pnpm test         # Vitest (src/**/*.test.ts); tek dosya için: pnpm test src/lib/money.test.ts
 
 pnpm db:up        # yerel MongoDB'yi Docker ile başlatır (tek node'lu replica set)
 pnpm db:down      # durdurur; veri volume'da kalır
 pnpm db:seed      # örnek ürünleri yükler, tekrar çalıştırmak güvenli
 ```
 
-Bir işi bitmiş saymadan önce `pnpm lint`, `pnpm typecheck` ve `pnpm test` temiz geçmeli.
+Bir iş, aşağıdaki "İş akışı" bölümündeki üç aşamadan geçmeden bitmiş sayılmaz.
 
 `pnpm-workspace.yaml` içindeki `allowBuilds` listesi hangi paketlerin kurulum script'i çalıştırabileceğini belirler. Kurulum script'i olan yeni bir bağımlılık eklenirse listede yer alana kadar bütün `pnpm` komutları `ERR_PNPM_IGNORED_BUILDS` ile durur; paketi listeye `true` ya da `false` olarak ekle.
+
+## İş akışı
+
+Kod değiştiren her iş sırayla üç aşamadan geçer: **geliştirme → test → code review**. Commit ve PR, üçü de tamamlandıktan sonra gelir.
+
+1. **Geliştirme.** Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)).
+2. **Test.** Değişen davranışın birim testlerini yaz. Sonra `pnpm lint`, `pnpm typecheck` ve `pnpm test` üçü de temiz geçene kadar düzelt. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
+3. **Code review.** `code-reviewer` ajanını çalıştır (`.claude/agents/code-reviewer.md`). Ajan salt okunurdur: bulur ve raporlar, düzeltmeyi kodu yazan yapar.
+
+Code review aşamasının kuralları:
+
+- Ajan konuşmayı görmez. Görev metninde incelenecek kapsamı (çalışma ağacı, dal ya da PR numarası) ve varsa issue numarasını ver. Ne bulmasını beklediğini ya da kodun doğru olduğunu düşündüğünü yazma; kendi kanaatini verdiğin ajan onu sana geri onaylar.
+- "Engelleyici" ve "Önemli" bulgular commit'ten önce düzeltilir. "Küçük" bulgular ya düzeltilir ya da kullanıcıya raporlanır.
+- Düzeltme kodu değiştirdiyse 2. aşamaya dön: testi güncelle, üç komutu yeniden çalıştır. Düzeltme birkaç satırı aşıyorsa ajanı yeniden çalıştır.
+- Katılmadığın bir bulguyu sessizce atlama; gerekçenle birlikte kullanıcıya bırak.
+- Kullanıcıya verdiğin sonuç raporunda review'da ne çıktığını, neyin düzeltildiğini ve neyin bırakıldığını yaz.
 
 ## Klasör yapısı
 
@@ -42,7 +59,7 @@ Bir işi bitmiş saymadan önce `pnpm lint`, `pnpm typecheck` ve `pnpm test` tem
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; şu an yalnızca ana sayfa (ürün listesi)
+    (store)/        # vitrin; ana sayfa (ürün listesi) ve urun/[slug] (ürün detayı)
     layout.tsx      # kök layout (lang="tr", fontlar)
   components/
     store/          # vitrin bileşenleri
@@ -50,6 +67,8 @@ src/
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
+    seo.ts          # toMetaDescription
+    variant-selection.ts  # ürün sayfasındaki renk/beden seçiminin mantığı
     db/
       connect.ts    # connectDB
       models/       # product, user, cart, order
@@ -57,7 +76,9 @@ src/
     validators/     # Zod şemaları; şu an yalnızca product
 ```
 
-Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, ürün detayı, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında cart, order, inventory.
+Testler, sınadıkları dosyanın yanında aynı adla `*.test.ts` olarak durur.
+
+Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında cart, order, inventory.
 
 ## Mimari kurallar
 
@@ -79,6 +100,19 @@ Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kate
 - Middleware'in yeni adı Proxy'dir: dosya `src/proxy.ts`. Veritabanı sorgusu ve gerçek yetki kontrolü buraya konmaz.
 - Hiçbir dosyada `export const runtime` kullanma; Cache Components bunu desteklemez.
 - `params` ve `searchParams` Promise'tir; `PageProps<"/yol">` ve `LayoutProps<"/yol">` global tipleriyle tiplenir (route group klasörü yola dahil edilmez).
+
+## Test
+
+Geliştirme birim testiyle yürür. Davranış ekleyen ya da değiştiren her iş, o davranışı sınayan testle birlikte gelir; testi olmayan iş code review'a gitmez.
+
+- **Test, geliştirmenin hemen ardından yazılır**; ayrı bir işe ya da sonraki PR'a bırakılmaz.
+- **Hata düzeltmesinin testi hatayı yeniden üretir:** düzeltme olmadan başarısız, düzeltmeyle başarılı olmalıdır. Düzeltme olmadan da geçen test hatayı sınamıyordur.
+- **Mantık `lib/` altında yaşar.** Vitest `node` ortamında çalışır; bileşen render testi altyapısı (jsdom, Testing Library) kurulu değil. Bu yüzden sayfa ve bileşenlerde hesap, seçim ya da metin işleme tutma: saf bir fonksiyona çıkar, `lib/` altına koy, orada test et. Bileşen yalnızca sonucu çizer (örnek: `components/store/variant-picker.tsx` ile `lib/variant-selection.ts`). Bileşen testi gerektiren bir iş gelirse altyapıyı kendin ekleme; kullanıcıya sor.
+- **Veritabanı ve ağ yok.** Testler MongoDB olmadan çalışır. Servis testinde `connectDB` ve model `vi.mock` ile taklit edilir (örnek: `lib/services/product.test.ts`). Sorgunun sonucunu işleyen mantık sorgudan ayrı, saf bir fonksiyonda durur ve mock olmadan test edilir (`toProductDetail` ile `getActiveProductBySlug` ayrımı).
+- **Mock'u değil davranışı sına.** Servis testi, sorguya giden filtreyi ve dönen DTO'yu doğrular. Yalnızca mock'un döndürdüğünü geri okuyan test, hatalı bir uygulamada da geçer.
+- **Sınır durumlarını yaz:** boş liste, varyantı olmayan ürün, stoğu sıfır olan varyant, fiyatı `0` ya da `null` olan varyant, geçersiz ve kötü niyetli girdi (ör. filtreye sızmaya çalışan `{ $ne: null }`).
+- Test adları İngilizcedir ve davranışı anlatır: `"keeps the chosen size when the new color also comes in it"`.
+- Birim testi görünümü ve tarayıcıdaki etkileşimi kanıtlamaz. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
 
 ## MongoDB kuralları
 

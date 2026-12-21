@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productInputSchema } from "./product";
+import { productInputSchema, productSlugSchema } from "./product";
 
 const base = {
   name: "Siyah Basic Tişört",
@@ -38,5 +38,36 @@ describe("productInputSchema", () => {
 
   it("rejects fractional prices", () => {
     expect(productInputSchema.safeParse({ ...base, basePrice: 349.9 }).success).toBe(false);
+  });
+});
+
+describe("productInputSchema slug", () => {
+  it("rejects a slug that the product page could not look up", () => {
+    const slug = "a".repeat(121);
+    expect(productSlugSchema.safeParse(slug).success).toBe(false);
+    expect(productInputSchema.safeParse({ ...base, slug }).success).toBe(false);
+  });
+
+  it("accepts the longest slug the product page can look up", () => {
+    const slug = "a".repeat(120);
+    expect(productSlugSchema.safeParse(slug).success).toBe(true);
+    expect(productInputSchema.safeParse({ ...base, slug }).success).toBe(true);
+  });
+});
+
+describe("productSlugSchema", () => {
+  it("accepts a slug as slugify produces it", () => {
+    expect(productSlugSchema.safeParse("siyah-basic-tisort").success).toBe(true);
+  });
+
+  it.each(["", "Siyah", "siyah--tisort", "-siyah", "siyah tisort", "a".repeat(121)])(
+    "rejects %j",
+    (slug) => {
+      expect(productSlugSchema.safeParse(slug).success).toBe(false);
+    },
+  );
+
+  it("rejects values that are not strings", () => {
+    expect(productSlugSchema.safeParse({ $ne: null }).success).toBe(false);
   });
 });
