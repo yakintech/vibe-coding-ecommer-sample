@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import {
+  countCartItems,
+  maxLineQuantity,
+  MAX_CART_LINES,
+  MAX_QUANTITY_PER_LINE,
+  planAddToCart,
+  type CartLine,
+} from "./cart";
+
+const fullCart: CartLine[] = Array.from({ length: MAX_CART_LINES }, (_, index) => ({
+  sku: `SKU-${index}`,
+  quantity: 1,
+}));
+
+describe("cart limits", () => {
+  it("allows 10 units per line and 50 lines per cart", () => {
+    expect(MAX_QUANTITY_PER_LINE).toBe(10);
+    expect(MAX_CART_LINES).toBe(50);
+  });
+});
+
+describe("maxLineQuantity", () => {
+  it("is the stock when stock is below the per-line limit", () => {
+    expect(maxLineQuantity(3)).toBe(3);
+  });
+
+  it("is the per-line limit when stock is higher", () => {
+    expect(maxLineQuantity(200)).toBe(MAX_QUANTITY_PER_LINE);
+  });
+});
+
+describe("planAddToCart", () => {
+  it("appends a line to an empty cart", () => {
+    expect(planAddToCart([], "TS-M", 2, 20)).toEqual({ ok: true, action: "append", quantity: 2 });
+  });
+
+  it("appends a line next to other SKUs", () => {
+    const plan = planAddToCart([{ sku: "TS-S", quantity: 4 }], "TS-M", 1, 20);
+    expect(plan).toEqual({ ok: true, action: "append", quantity: 1 });
+  });
+
+  it("adds to the existing line of the same SKU", () => {
+    const plan = planAddToCart([{ sku: "TS-M", quantity: 3 }], "TS-M", 2, 20);
+    expect(plan).toEqual({ ok: true, action: "increment", quantity: 5 });
+  });
+
+  it("allows a line to reach the per-line limit exactly", () => {
+    const plan = planAddToCart([{ sku: "TS-M", quantity: 7 }], "TS-M", 3, 20);
+    expect(plan).toEqual({ ok: true, action: "increment", quantity: 10 });
+  });
+
+  it("refuses a total above the per-line limit", () => {
+    const plan = planAddToCart([{ sku: "TS-M", quantity: 7 }], "TS-M", 4, 20);
+    expect(plan).toEqual({ ok: false, reason: "line-limit-reached" });
+  });
+
+  it("refuses a first add above the per-line limit", () => {
+    expect(planAddToCart([], "TS-M", 11, 20)).toEqual({ ok: false, reason: "line-limit-reached" });
+  });
+
+  it("refuses a variant with no stock", () => {
+    expect(planAddToCart([], "TS-M", 1, 0)).toEqual({ ok: false, reason: "out-of-stock" });
+  });
+
+  it("allows a total equal to the stock", () => {
+    const plan = planAddToCart([{ sku: "TS-M", quantity: 2 }], "TS-M", 1, 3);
+    expect(plan).toEqual({ ok: true, action: "increment", quantity: 3 });
+  });
+
+  it("refuses a total above the stock, counting what is already in the cart", () => {
+    const plan = planAddToCart([{ sku: "TS-M", quantity: 2 }], "TS-M", 2, 3);
+    expect(plan).toEqual({ ok: false, reason: "insufficient-stock" });
+  });
+
+  it("reports the per-line limit rather than stock when both are exceeded", () => {
+    const plan = planAddToCart([{ sku: "TS-M", quantity: 9 }], "TS-M", 2, 3);
+    expect(plan).toEqual({ ok: false, reason: "line-limit-reached" });
+  });
+
+  it("refuses a new line when the cart is full", () => {
+    expect(planAddToCart(fullCart, "TS-M", 1, 20)).toEqual({ ok: false, reason: "cart-full" });
+  });
+
+  it("still adds to an existing line when the cart is full", () => {
+    const plan = planAddToCart(fullCart, "SKU-0", 1, 20);
+    expect(plan).toEqual({ ok: true, action: "increment", quantity: 2 });
+  });
+
+  it("allows the last free line to be taken", () => {
+    const plan = planAddToCart(fullCart.slice(1), "TS-M", 1, 20);
+    expect(plan).toEqual({ ok: true, action: "append", quantity: 1 });
+  });
+});
+
+describe("countCartItems", () => {
+  it("is zero for an empty cart", () => {
+    expect(countCartItems([])).toBe(0);
+  });
+
+  it("sums the units of every line", () => {
+    expect(
+      countCartItems([
+        { sku: "TS-S", quantity: 4 },
+        { sku: "TS-M", quantity: 1 },
+      ]),
+    ).toBe(5);
+  });
+});
