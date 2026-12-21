@@ -13,6 +13,7 @@ Tişört ve çorap satan, orta büyüklükte bir e-ticaret sitesi. Vitrin (müş
 - **Vitest** — birim testleri
 - Paket yöneticisi: **pnpm**
 - Arayüz dili Türkçe, para birimi TRY. Kod, değişken adları ve commit mesajları İngilizce.
+- Vitrin adresleri de Türkçedir (`/urun/[slug]`); `app/(store)` altındaki klasör adları adresi izler.
 
 ### Henüz karar verilmeyenler
 
@@ -42,7 +43,7 @@ Bir işi bitmiş saymadan önce `pnpm lint`, `pnpm typecheck` ve `pnpm test` tem
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; şu an yalnızca ana sayfa (ürün listesi)
+    (store)/        # vitrin; ana sayfa (ürün listesi) ve urun/[slug] (ürün detayı)
     layout.tsx      # kök layout (lang="tr", fontlar)
   components/
     store/          # vitrin bileşenleri
@@ -57,7 +58,7 @@ src/
     validators/     # Zod şemaları; şu an yalnızca product
 ```
 
-Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, ürün detayı, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında cart, order, inventory.
+Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında cart, order, inventory.
 
 ## Mimari kurallar
 
