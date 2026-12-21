@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ProductDetail, ProductDetailSkeleton } from "@/components/store/product-detail";
+import { toMetaDescription } from "@/lib/seo";
 import { getActiveProductBySlug } from "@/lib/services/product";
 
 type Props = PageProps<"/urun/[slug]">;
@@ -14,26 +15,16 @@ const getProduct = cache(async (slug: string) => {
   return getActiveProductBySlug(slug);
 });
 
-const META_DESCRIPTION_MAX = 160;
-
-function toMetaDescription(description: string): string | undefined {
-  const text = description.replace(/\s+/g, " ").trim();
-  if (!text) return undefined;
-  return text.length > META_DESCRIPTION_MAX
-    ? `${text.slice(0, META_DESCRIPTION_MAX - 1).trimEnd()}…`
-    : text;
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProduct(slug);
 
   if (!product) return { title: "Ürün bulunamadı" };
 
-  return {
-    title: product.name,
-    description: toMetaDescription(product.description),
-  };
+  const description = toMetaDescription(product.description);
+
+  // An `undefined` description would still replace the site-wide one, so leave the key out.
+  return description ? { title: product.name, description } : { title: product.name };
 }
 
 export default function ProductPage({ params }: Props) {

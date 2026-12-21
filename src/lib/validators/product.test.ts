@@ -41,6 +41,20 @@ describe("productInputSchema", () => {
   });
 });
 
+describe("productInputSchema slug", () => {
+  it("rejects a slug that the product page could not look up", () => {
+    const slug = "a".repeat(121);
+    expect(productSlugSchema.safeParse(slug).success).toBe(false);
+    expect(productInputSchema.safeParse({ ...base, slug }).success).toBe(false);
+  });
+
+  it("accepts the longest slug the product page can look up", () => {
+    const slug = "a".repeat(120);
+    expect(productSlugSchema.safeParse(slug).success).toBe(true);
+    expect(productInputSchema.safeParse({ ...base, slug }).success).toBe(true);
+  });
+});
+
 describe("productSlugSchema", () => {
   it("accepts a slug as slugify produces it", () => {
     expect(productSlugSchema.safeParse("siyah-basic-tisort").success).toBe(true);

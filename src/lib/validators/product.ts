@@ -5,11 +5,13 @@ const kurus = z.number().int().nonnegative();
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const SLUG_MAX_LENGTH = 120;
+
 /**
  * A slug taken from the URL. Parse it before it reaches a query filter, so only
  * a bounded, plain string can get there.
  */
-export const productSlugSchema = z.string().max(120).regex(SLUG_PATTERN);
+export const productSlugSchema = z.string().max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN);
 
 export const variantInputSchema = z.object({
   sku: z.string().trim().min(1),
@@ -25,6 +27,7 @@ export const productInputSchema = z
     slug: z
       .string()
       .trim()
+      .max(SLUG_MAX_LENGTH)
       .regex(SLUG_PATTERN, "Slug may only contain a-z, 0-9 and hyphens"),
     category: z.enum(CATEGORIES),
     description: z.string().default(""),

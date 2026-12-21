@@ -51,6 +51,18 @@ describe("toProductDetail", () => {
     expect(variants[0].price).toBe(34990);
   });
 
+  it("keeps a variant price of zero instead of falling back to the base price", () => {
+    const detail = toProductDetail({
+      ...stored,
+      variants: [
+        { sku: "TS-BLK-S", color: "Siyah", size: "S", stock: 1, price: 0 },
+        { sku: "TS-BLK-M", color: "Siyah", size: "M", stock: 1 },
+      ],
+    });
+    expect(detail.variants.find((variant) => variant.sku === "TS-BLK-S")?.price).toBe(0);
+    expect(detail.priceFrom).toBe(0);
+  });
+
   it("reports stock as a boolean and does not expose the count", () => {
     const { variants } = toProductDetail(stored);
     expect(variants.find((variant) => variant.sku === "TS-BLK-L")?.inStock).toBe(false);

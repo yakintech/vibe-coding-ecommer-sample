@@ -3,6 +3,12 @@
 import { useId, useState } from "react";
 import { formatPrice } from "@/lib/money";
 import type { ProductVariantDetail } from "@/lib/services/product";
+import {
+  describeSelection,
+  initialSelection,
+  selectColor,
+  selectSize,
+} from "@/lib/variant-selection";
 
 type VariantPickerProps = {
   variants: ProductVariantDetail[];
@@ -17,31 +23,17 @@ const optionClass =
 
 export function VariantPicker({ variants, priceFrom }: VariantPickerProps) {
   const groupName = useId();
-  const colors = [...new Set(variants.map((variant) => variant.color))];
-
-  // Start on the first color that can actually be bought.
-  const [color, setColor] = useState(
-    () => (variants.find((variant) => variant.inStock) ?? variants[0])?.color ?? null,
+  const [selection, setSelection] = useState(() => initialSelection(variants));
+  const { colors, sizes, selected, price, isStartingPrice, stock } = describeSelection(
+    variants,
+    priceFrom,
+    selection,
   );
-  const [sku, setSku] = useState<string | null>(null);
-
-  const sizes = variants.filter((variant) => variant.color === color);
-  const selected = sizes.find((variant) => variant.sku === sku) ?? null;
-  const pricesVary = variants.some((variant) => variant.price !== priceFrom);
-
-  function selectColor(nextColor: string) {
-    // Keep the chosen size when the new color also comes in it.
-    const sameSize = variants.find(
-      (variant) => variant.color === nextColor && variant.size === selected?.size,
-    );
-    setColor(nextColor);
-    setSku(sameSize?.sku ?? null);
-  }
 
   if (variants.length === 0) {
     return (
       <div>
-        <p className="text-2xl font-semibold">{formatPrice(priceFrom)}</p>
+        <p className="text-2xl font-semibold">{formatPrice(price)}</p>
         <p className="mt-2 text-sm text-zinc-500">Tükendi</p>
       </div>
     );
@@ -50,15 +42,16 @@ export function VariantPicker({ variants, priceFrom }: VariantPickerProps) {
   return (
     <div className="space-y-6">
       <div>
-        {!selected && pricesVary ? (
-          <p className="text-xs text-zinc-500">Başlangıç fiyatı</p>
-        ) : null}
-        <p className="text-2xl font-semibold">{formatPrice(selected?.price ?? priceFrom)}</p>
+        {isStartingPrice ? <p className="text-xs text-zinc-500">Başlangıç fiyatı</p> : null}
+        <p className="text-2xl font-semibold">{formatPrice(price)}</p>
       </div>
 
       <fieldset>
         <legend className="text-sm font-medium">
-          Renk{color ? <span className="font-normal text-zinc-500">: {color}</span> : null}
+          Renk
+          {selection.color ? (
+            <span className="font-normal text-zinc-500">: {selection.color}</span>
+          ) : null}
         </legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {colors.map((option) => (
@@ -67,8 +60,8 @@ export function VariantPicker({ variants, priceFrom }: VariantPickerProps) {
                 type="radio"
                 name={`${groupName}-color`}
                 value={option}
-                checked={option === color}
-                onChange={() => selectColor(option)}
+                checked={option === selection.color}
+                onChange={() => setSelection(selectColor(variants, selection, option))}
                 className="peer sr-only"
               />
               <span className={optionClass}>{option}</span>
@@ -86,8 +79,8 @@ export function VariantPicker({ variants, priceFrom }: VariantPickerProps) {
                 type="radio"
                 name={`${groupName}-size`}
                 value={variant.sku}
-                checked={variant.sku === sku}
-                onChange={() => setSku(variant.sku)}
+                checked={variant.sku === selected?.sku}
+                onChange={() => setSelection(selectSize(variants, selection, variant.sku))}
                 className="peer sr-only"
               />
               <span
@@ -102,9 +95,9 @@ export function VariantPicker({ variants, priceFrom }: VariantPickerProps) {
       </fieldset>
 
       <p role="status" className="text-sm">
-        {selected === null ? (
+        {stock === "unknown" ? (
           <span className="text-zinc-500">Stok durumunu görmek için beden seçin.</span>
-        ) : selected.inStock ? (
+        ) : stock === "in-stock" ? (
           <span className="font-medium text-emerald-700">Stokta</span>
         ) : (
           <span className="font-medium text-red-700">Tükendi</span>
