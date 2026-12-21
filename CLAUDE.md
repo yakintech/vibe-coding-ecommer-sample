@@ -1,0 +1,117 @@
+# E-Ticaret Sitesi (Tişört & Çorap)
+
+Tişört ve çorap satan, orta büyüklükte bir e-ticaret sitesi. Vitrin (müşteri tarafı) ve yönetim paneli aynı Next.js uygulamasında yaşar.
+
+@AGENTS.md
+
+## Teknoloji
+
+- **Next.js 16** (App Router, Turbopack, Cache Components açık) + **React 19** + **TypeScript** (`strict`)
+- **MongoDB 8** + **Mongoose 9**
+- **Tailwind CSS 4**
+- **Zod 4** — form, Server Action ve API girdilerinin doğrulaması
+- **Vitest** — birim testleri
+- Paket yöneticisi: **pnpm**
+- Arayüz dili Türkçe, para birimi TRY. Kod, değişken adları ve commit mesajları İngilizce.
+
+### Henüz karar verilmeyenler
+
+Kimlik doğrulama kütüphanesi, ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi, deploy ortamı. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
+
+## Komutlar
+
+```bash
+pnpm dev          # geliştirme sunucusu (http://localhost:3000)
+pnpm build        # production build
+pnpm lint         # ESLint
+pnpm typecheck    # next typegen && tsc --noEmit
+pnpm test         # Vitest (src/**/*.test.ts)
+
+pnpm db:up        # yerel MongoDB'yi Docker ile başlatır (tek node'lu replica set)
+pnpm db:down      # durdurur; veri volume'da kalır
+pnpm db:seed      # örnek ürünleri yükler, tekrar çalıştırmak güvenli
+```
+
+Bir işi bitmiş saymadan önce `pnpm lint`, `pnpm typecheck` ve `pnpm test` temiz geçmeli.
+
+`pnpm-workspace.yaml` içindeki `allowBuilds` listesi hangi paketlerin kurulum script'i çalıştırabileceğini belirler. Kurulum script'i olan yeni bir bağımlılık eklenirse listede yer alana kadar bütün `pnpm` komutları `ERR_PNPM_IGNORED_BUILDS` ile durur; paketi listeye `true` ya da `false` olarak ekle.
+
+## Klasör yapısı
+
+```
+scripts/seed.ts     # örnek veri
+src/
+  app/
+    (store)/        # vitrin; şu an yalnızca ana sayfa (ürün listesi)
+    layout.tsx      # kök layout (lang="tr", fontlar)
+  components/
+    store/          # vitrin bileşenleri
+  lib/
+    catalog.ts      # kategoriler ve kategoriye göre bedenler
+    money.ts        # formatPrice (kuruş -> "₺199,90")
+    slug.ts         # slugify (Türkçe karakter dönüşümü)
+    db/
+      connect.ts    # connectDB
+      models/       # product, user, cart, order
+    services/       # iş mantığı; şu an yalnızca product
+    validators/     # Zod şemaları; şu an yalnızca product
+```
+
+Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, ürün detayı, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında cart, order, inventory.
+
+## Mimari kurallar
+
+- Varsayılan Server Component. `"use client"` yalnızca etkileşim gereken yaprak bileşenlerde.
+- Veri okuma Server Component içinden `lib/services` üzerinden yapılır. Yazma işlemleri Server Action ile. `app/api` altına yalnızca dışarıdan çağrılan uçlar (ödeme webhook'u gibi) konur.
+- Sayfalar ve action'lar Mongoose modellerine doğrudan dokunmaz; her şey `lib/services` üzerinden geçer. Servisler düz, serileştirilebilir nesneler döndürür (`id` string, `ObjectId` ve Mongoose belgesi yok).
+- Servisler `next/*` import etmez; `scripts/` ve testler de onları kullanır.
+- Her Server Action ve route handler girdisini Zod ile doğrular ve yetkiyi kendi içinde kontrol eder. Arayüzde butonu gizlemek yetki kontrolü değildir.
+- Fiyat, stok ve indirim her zaman sunucuda veritabanından hesaplanır. İstemciden gelen fiyata asla güvenme.
+
+### Next.js 16 ve Cache Components
+
+`next.config.ts` içinde `cacheComponents` ve `partialPrefetching` açık. Eski Next.js alışkanlıkları burada yanlış sonuç verir; emin değilsen `node_modules/next/dist/docs/` altındaki ilgili sayfayı oku.
+
+- Veritabanından okuyan her bileşen ya `<Suspense>` içinde istek anında çalışır ya da `"use cache"` ile önbelleğe alınır. İkisi de yoksa Next.js "blocking route" hatası verir.
+- İstek anında okuma: bileşen sorgudan önce `await connection()` çağırır (örnek: `components/store/product-grid.tsx`). Böylece `pnpm build` veritabanına ihtiyaç duymaz.
+- Önbellekli okuma: fonksiyonun başına `"use cache"`, yanına `cacheLife` ve `cacheTag`. Bu fonksiyonlar build sırasında da çalışır, yani build veritabanına erişebilmelidir. İçlerinde `cookies()` ve `headers()` okunamaz; değerleri dışarıda oku, argüman olarak geçir.
+- Yazma sonrası tazeleme: Server Action içinde `updateTag`, route handler içinde `revalidateTag`.
+- Middleware'in yeni adı Proxy'dir: dosya `src/proxy.ts`. Veritabanı sorgusu ve gerçek yetki kontrolü buraya konmaz.
+- Hiçbir dosyada `export const runtime` kullanma; Cache Components bunu desteklemez.
+- `params` ve `searchParams` Promise'tir; `PageProps<"/yol">` ve `LayoutProps<"/yol">` global tipleriyle tiplenir (route group klasörü yola dahil edilmez).
+
+## MongoDB kuralları
+
+- Her servis fonksiyonu sorgudan önce `await connectDB()` çağırır. Bağlantı `globalThis` üzerinde cache'lenir; dev'de hot reload yeni bağlantı açmaz.
+- Yeni model eklerken `models/product.ts` içindeki `models.X ?? createModel()` kalıbını kopyala; hot reload'da "model already compiled" hatasını bu önler ve tipler şemadan çıkarılır.
+- Okumalarda `.lean()` kullan.
+- Sorguda kullanılan her alan için şemada index tanımla.
+- `variants.sku` unique index'i yalnızca ürünler arasında tekilliği sağlar; aynı ürün içindeki tekrar eden SKU'yu Zod şeması yakalar. Ürünü Zod'dan geçirmeden yazma.
+- Çok belgeli tutarlılık gereken işlemlerde (sipariş oluşturma + stok düşme) transaction kullan. Transaction replica set ister; `pnpm db:up` bunu sağlar.
+
+## Alan modeli
+
+- **Product**: `name`, `slug`, `category` (`tshirt` | `socks`), `description`, `images`, `basePrice`, `variants[]`, `isActive`.
+- **Variant** (Product içinde gömülü): `sku`, `color`, `size`, `stock`, isteğe bağlı `price` (yoksa `basePrice` geçerli). Stok ürün düzeyinde değil varyant düzeyinde tutulur. Sepete ve siparişe giren şey ürün değil varyanttır; varyant `sku` ile gösterilir.
+- **Beden**: tişörtte harf bedeni (`XS`–`XXL`), çorapta numara aralığı (`36-40`, `41-45`). Liste `lib/catalog.ts` içinde kategoriye göre tutulur; tek bir sabit enum'a sıkıştırma.
+- **Cart**: misafir sepeti cookie'deki `guestId` ile, üye sepeti `userId` ile tutulur; girişte ikisi birleştirilir. Sepette fiyat saklanmaz.
+- **Order**: satır kalemleri sipariş anındaki ürün adı, varyant ve birim fiyatın **kopyasını** taşır. Ürün sonradan değişse de eski sipariş değişmez. Durumlar: `pending` → `paid` → `shipped` → `delivered`, ayrıca `cancelled` ve `refunded`. `userId` misafir siparişinde boştur.
+- **User**: `email`, `name`, `role` (`customer` | `admin`). Parola alanı yok; kimlik doğrulama kütüphanesi seçilince eklenecek.
+
+### Kritik iş kuralları
+
+- **Para** her yerde kuruş cinsinden tam sayı olarak saklanır ve hesaplanır (`19990` = 199,90 TL). Float kullanma. Biçimlendirme yalnızca gösterim katmanında, `formatPrice` ile.
+- **Stok düşme** atomik olmalı: `stock >= adet` koşullu tek bir `updateOne` ile. Önce oku sonra yaz yapma; eşzamanlı siparişlerde stok eksiye düşer.
+- **Ödeme onayı** yalnızca sağlayıcının webhook'undan gelir; tarayıcının döndüğü başarı sayfasına bakarak siparişi `paid` yapma. Webhook işleyicisi idempotent olmalı (`paymentReference` unique).
+- **Slug** `slugify` ile üretilir.
+
+## Ortam değişkenleri
+
+`.env.local` içinde tutulur, repoya girmez. Yeni bir değişken eklediğinde `.env.example` dosyasını da güncelle.
+
+```
+MONGODB_URI=            # yerelde: mongodb://localhost:27017/ecommerce?replicaSet=rs0
+NEXT_PUBLIC_SITE_URL=
+```
+
+`NEXT_PUBLIC_` öneki olan her şey tarayıcıya gider; gizli anahtarlara bu öneki verme.
