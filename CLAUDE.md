@@ -33,17 +33,28 @@ pnpm db:down      # durdurur; veri volume'da kalır
 pnpm db:seed      # örnek ürünleri yükler, tekrar çalıştırmak güvenli
 ```
 
-Bir iş, aşağıdaki "İş akışı" bölümündeki üç aşamadan geçmeden bitmiş sayılmaz.
+Bir iş, aşağıdaki "İş akışı" bölümündeki dört aşamadan geçmeden bitmiş sayılmaz.
 
 `pnpm-workspace.yaml` içindeki `allowBuilds` listesi hangi paketlerin kurulum script'i çalıştırabileceğini belirler. Kurulum script'i olan yeni bir bağımlılık eklenirse listede yer alana kadar bütün `pnpm` komutları `ERR_PNPM_IGNORED_BUILDS` ile durur; paketi listeye `true` ya da `false` olarak ekle.
 
 ## İş akışı
 
-Kod değiştiren her iş sırayla üç aşamadan geçer: **geliştirme → test → code review**. Commit ve PR, üçü de tamamlandıktan sonra gelir.
+Kod değiştiren her iş sırayla dört aşamadan geçer: **geliştirme → test → code review → belgeler**. Commit ve PR, dördü de tamamlandıktan sonra gelir.
 
 1. **Geliştirme.** Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)).
-2. **Test.** Değişen davranışın birim testlerini yaz. Sonra `pnpm lint`, `pnpm typecheck` ve `pnpm test` üçü de temiz geçene kadar düzelt. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
+2. **Test.** `test-writer` ajanını çalıştır (`.claude/agents/test-writer.md`). Ajan değişen davranışın birim testlerini yazar ve `pnpm lint`, `pnpm typecheck`, `pnpm test` komutlarını çalıştırır; yalnızca `*.test.ts` dosyalarına dokunur. Üçü de temiz geçene kadar düzelt. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
 3. **Code review.** `code-reviewer` ajanını çalıştır (`.claude/agents/code-reviewer.md`). Ajan salt okunurdur: bulur ve raporlar, düzeltmeyi kodu yazan yapar.
+4. **Belgeler.** Review bulguları kapandıktan sonra `docs-writer` ajanını çalıştır (`.claude/agents/docs-writer.md`). Ajan `README.md`, `.env.example` ve bu dosyanın betimleyici bölümlerini kodla eşitler; koda ve kurallara dokunmaz.
+
+Test aşamasının kuralları:
+
+- Ajan konuşmayı görmez. Görev metninde kapsamı, varsa issue numarasını ve beklenen davranışı ver (ne olması gerektiğini; kodun bunu nasıl yaptığını değil). Ajan beklentiyi koddan değil bu bilgiden ve kurallardan çıkarır.
+- Ajan sınadığı koda dokunmaz. Kodda hata bulursa testi başarısız bırakıp raporlar; kodu sen düzeltirsin. Testi geçsin diye gevşetme, atlama ya da silme.
+- Ajan sayfa, bileşen ya da action içinde kalmış mantığı raporlarsa onu `lib/` altına çıkar ve ajanı yeniden çalıştır.
+- Ajanın yazdığı testleri oku. Değiştirdiği eski beklentiler bilerek değişen davranışa mı karşılık geliyor, kontrol et.
+- Ajan "test gerekmedi" diyebilir (yapılandırma, salt görünüm değişikliği); bu geçerli bir sonuçtur. Üç komut yine de temiz geçmelidir.
+- Küçük bir düzeltmenin testini (ör. review bulgusu sonrası tek bir durum) kendin ekleyebilirsin; yeni davranış ekleyen her değişiklikte ajanı yeniden çalıştır.
+- Tarayıcıda deneme ajanın işi değildir; onu sen yaparsın.
 
 Code review aşamasının kuralları:
 
@@ -52,6 +63,14 @@ Code review aşamasının kuralları:
 - Düzeltme kodu değiştirdiyse 2. aşamaya dön: testi güncelle, üç komutu yeniden çalıştır. Düzeltme birkaç satırı aşıyorsa ajanı yeniden çalıştır.
 - Katılmadığın bir bulguyu sessizce atlama; gerekçenle birlikte kullanıcıya bırak.
 - Kullanıcıya verdiğin sonuç raporunda review'da ne çıktığını, neyin düzeltildiğini ve neyin bırakıldığını yaz.
+
+Belgeler aşamasının kuralları:
+
+- Ajan konuşmayı görmez. Görev metninde kapsamı ve bu iş sırasında kullanıcının verdiği kararları (ör. seçilen ödeme sağlayıcısı) ver; ajan "Henüz karar verilmeyenler" listesini yalnızca bu bilgiyle günceller.
+- Ajan review'dan sonra çalışır ki son hâli belgelesin. Belgelerden sonra kod yeniden değişirse ajanı yeniden çalıştır.
+- Ajanın belge diff'ini commit'ten önce oku. Yalnızca belge değiştiyse 2. ve 3. aşamaya dönmek gerekmez.
+- Ajan "değişiklik gerekmedi" diyebilir; bu geçerli bir sonuçtur.
+- Ajanın raporladığı kural çelişkilerini kendin çözme; kullanıcıya ilet.
 
 ## Klasör yapısı
 
