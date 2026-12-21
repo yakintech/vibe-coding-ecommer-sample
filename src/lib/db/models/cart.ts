@@ -1,4 +1,5 @@
 import { Schema, model, models, type InferSchemaType } from "mongoose";
+import { GUEST_CART_TTL_SECONDS } from "@/lib/cart";
 
 const cartItemSchema = new Schema(
   {
@@ -27,6 +28,15 @@ cartSchema.index(
 cartSchema.index(
   { guestId: 1 },
   { unique: true, partialFilterExpression: { guestId: { $exists: true } } },
+);
+
+// Abandoned guest carts expire after their last change. Member carts are kept.
+cartSchema.index(
+  { updatedAt: 1 },
+  {
+    expireAfterSeconds: GUEST_CART_TTL_SECONDS,
+    partialFilterExpression: { guestId: { $exists: true } },
+  },
 );
 
 export type Cart = InferSchemaType<typeof cartSchema>;

@@ -64,6 +64,7 @@ src/
   components/
     store/          # vitrin bileşenleri
   lib/
+    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü) ve ekleme kararı
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
@@ -72,13 +73,13 @@ src/
     db/
       connect.ts    # connectDB
       models/       # product, user, cart, order
-    services/       # iş mantığı; şu an yalnızca product
-    validators/     # Zod şemaları; şu an yalnızca product
+    services/       # iş mantığı; şu an product ve cart (yalnızca sepete ekleme)
+    validators/     # Zod şemaları; şu an product ve cart
 ```
 
 Testler, sınadıkları dosyanın yanında aynı adla `*.test.ts` olarak durur.
 
-Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında cart, order, inventory.
+Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında order, inventory.
 
 ## Mimari kurallar
 
