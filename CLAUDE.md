@@ -144,6 +144,7 @@ src/
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
+    security-headers.ts  # next.config.ts'in tüm yollara verdiği güvenlik header'ları ve statik CSP (HSTS yalnızca production'da); config yüklediği için server-only, next/* ve @/ alias import etmez
     ui.ts           # cn (sınıf adlarını birleştirir, çakışanı çözmez) ve fieldAria (form alanının ipucu/hata ARIA bağı)
     variant-selection.ts  # ürün sayfasındaki renk/beden seçiminin mantığı
     db/
