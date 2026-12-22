@@ -1,0 +1,44 @@
+name: Hata bildirimi
+description: Sitede gördüğün bir hatayı bildir.
+title: "[Hata] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Başlığa hatayı tek cümleyle yaz (ör. "Sepete ekle butonu beden seçilince de devre dışı kalıyor").
+        Parola, kart bilgisi, adres, telefon gibi kişisel verileri ve cookie değerlerini buraya yazma; bu depo herkese açık.
+  - type: input
+    id: url
+    attributes:
+      label: URL
+      description: Hatanın görüldüğü sayfanın adresi. Adreste kişisel bilgi varsa o kısmı sil.
+      placeholder: http://localhost:3000/urun/basic-tisort
+    validations:
+      required: true
+  - type: textarea
+    id: screen-text
+    attributes:
+      label: Ekranda görünen tam metin
+      description: Hata mesajını ya da hatalı görünen metni ekrandan olduğu gibi kopyala; özetleme, düzeltme. Bu metin hatayı kodda aramak için kullanılır. Ekranda metin yoksa "yok" yaz.
+      placeholder: Geçersiz istek. Lütfen ürünü ve adedi yeniden seçin.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Açıklama
+      description: Hata nerede ve nasıl oluştu, doğrusu ne olmalıydı?
+      value: |
+        **Nerede:**
+
+        **Nasıl oluştu (adımlar):**
+        1.
+        2.
+
+        **Ne oldu:**
+
+        **Doğrusu ne olmalı:**
+    validations:
+      required: true

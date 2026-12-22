@@ -41,7 +41,7 @@ Bir iş, aşağıdaki "İş akışı" bölümündeki dört aşamadan geçmeden b
 
 Kod değiştiren her iş sırayla dört aşamadan geçer: **geliştirme → test → code review → belgeler**. Commit ve PR, dördü de tamamlandıktan sonra gelir.
 
-1. **Geliştirme.** Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)).
+1. **Geliştirme.** Issue'dan gelen işte issue'nun model etiketindeki modelle yürütülür (bkz. [Issue'lar ve model etiketi](#issuelar-ve-model-etiketi)). Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)).
 2. **Test.** `test-writer` ajanını çalıştır (`.claude/agents/test-writer.md`). Ajan değişen davranışın birim testlerini yazar ve `pnpm lint`, `pnpm typecheck`, `pnpm test` komutlarını çalıştırır; yalnızca `*.test.ts` dosyalarına dokunur. Üçü de temiz geçene kadar düzelt. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
 3. **Code review.** `code-reviewer` ajanını çalıştır (`.claude/agents/code-reviewer.md`). Ajan salt okunurdur: bulur ve raporlar, düzeltmeyi kodu yazan yapar.
 4. **Belgeler.** Review bulguları kapandıktan sonra `docs-writer` ajanını çalıştır (`.claude/agents/docs-writer.md`). Ajan `README.md`, `.env.example` ve bu dosyanın betimleyici bölümlerini kodla eşitler; koda ve kurallara dokunmaz.
@@ -71,6 +71,21 @@ Belgeler aşamasının kuralları:
 - Ajanın belge diff'ini commit'ten önce oku. Yalnızca belge değiştiyse 2. ve 3. aşamaya dönmek gerekmez.
 - Ajan "değişiklik gerekmedi" diyebilir; bu geçerli bir sonuçtur.
 - Ajanın raporladığı kural çelişkilerini kendin çözme; kullanıcıya ilet.
+
+## Issue'lar ve model etiketi
+
+Bir issue oluştururken ona işin zorluğuna göre tek bir model etiketi ver. `/solve-issue` geliştirme aşamasını bu etiketteki modelle yürütür.
+
+| Etiket | Model | Ne zaman |
+| --- | --- | --- |
+| `model:sonnet` | Sonnet | Tek katmana dokunan, kalıbı depoda hazır olan, karar gerektirmeyen iş: metin ve stil, basit bileşen, saf yardımcı fonksiyon, belge, var olan şemaya alan ekleme. |
+| `model:opus` | Opus 5.5 | Birden çok katmana yayılan ama kuralları belli olan iş: yeni servis, yeni Server Action, yeni sayfa, model + servis + arayüz zinciri, cache ve tazeleme davranışı. |
+| `model:fable` | Fable 5.2 | Hatası pahalı ya da belirsizliği yüksek iş: eşzamanlılık, atomik güncelleme ve transaction; ödeme ve webhook; kimlik doğrulama ve yetki; sipariş ve stok tutarlılığı; mimari karar; geniş refactor. |
+
+- Para, stok, sipariş durumu, yetki ya da kişisel veriye dokunan iş en az `model:opus` alır.
+- İki etiket arasında kaldığında üsttekini seç ve issue'da kısaca nedenini yaz.
+- Issue metni bu depodaki başlıkları taşır: Sorun, Kapsam, Kapsam dışı, Uyulacak kurallar, Karar bekleyenler ya da Alınan kararlar, Kabul ölçütleri.
+- Etiketi olmayan bir issue çözülürken modeli bu tabloya göre seç ve seçimini kullanıcıya söyle; issue'nun etiketini kendiliğinden değiştirme.
 
 ## Klasör yapısı
 
