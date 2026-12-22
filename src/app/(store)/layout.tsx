@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { CartIndicator, CartIndicatorFallback } from "@/components/store/cart-indicator";
 
 export default function StoreLayout({ children }: LayoutProps<"/">) {
   return (
@@ -8,6 +10,10 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="text-lg font-semibold tracking-tight">
             Mağaza
           </Link>
+          {/* Per-visitor, read at request time; the rest of the header is in the static shell. */}
+          <Suspense fallback={<CartIndicatorFallback />}>
+            <CartIndicator />
+          </Suspense>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">{children}</main>
