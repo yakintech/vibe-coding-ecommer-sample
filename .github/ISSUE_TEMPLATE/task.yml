@@ -13,7 +13,7 @@ body:
   - type: textarea
     id: problem
     attributes:
-      label: İş
+      label: Sorun
       description: Bu iş neden yapılıyor? Şu an ne eksik ya da kim neyi yapamıyor? Çözümü değil ihtiyacı yaz.
       placeholder: Müşteri sepete ürün ekleyebiliyor ama sepetinde ne olduğunu göremiyor ve adedi değiştiremiyor.
     validations:
