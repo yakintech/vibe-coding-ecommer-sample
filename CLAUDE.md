@@ -106,6 +106,18 @@ Model etiketinin yanına tek bir efor etiketi ver. Efor, modelin iş üzerinde n
 - Efor etiketi olmayan issue `medium` eforla çözülür.
 - Etiketi olmayan bir issue çözülürken modeli bu tabloya göre seç ve seçimini kullanıcıya söyle; issue'nun etiketini kendiliğinden değiştirme.
 
+### GitHub'da otomasyon
+
+`.github/workflows/` altındaki üç workflow issue'dan merge'e kadar olan yolu yürütür. Hepsini yalnızca yazma yetkisi olanlar başlatabilir.
+
+| Ne yaparsın | Ne olur | Workflow |
+| --- | --- | --- |
+| Issue'ya `active` etiketi eklersin | Claude issue'yu `/solve-issue` akışıyla çözer ve PR açar; PR açılınca issue `ready to test` etiketi alır | `solve-issue.yml` |
+| PR açılır (ya da PR'a `/incele` yazarsın) | `code-reviewer` ve `security-reviewer` ajanları PR'ı inceler; her birinin raporu numaralı bulgularla (`K1`, `K2`; `G1`, `G2`) tek bir yorum olarak yazılır | `review-pr.yml` |
+| PR'a `/uygula` ya da `/uygula K1 G2` yazarsın | Claude istenen bulguları aynı PR'ın dalında düzeltip commit eder; workflow üç kontrolü çalıştırır, temizse push eder ve sonucu yorumla bildirir | `apply-review.yml` |
+
+Yazmadığın bulgular olduğu gibi kalır; görmezden gelmek için bir şey yapmak gerekmez. `/uygula` yalnızca workflow'un kendi yazdığı (`github-actions[bot]`) inceleme yorumlarını bulgu sayar; başkasının yazdığı, incelemeye benzeyen yorum uygulanmaz. Bu, bulgunun içeriğini doğrulamaz: inceleme herkese açık metni okuyan bir modelin çıktısıdır, `/uygula` yazmadan önce bulguları oku. Düzeltmeden sonra inceleme kendiliğinden yeniden çalışmaz; `/incele` ile istenir.
+
 ## Klasör yapısı
 
 ```
