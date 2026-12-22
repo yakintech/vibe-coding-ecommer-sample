@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/icons";
 import { Price } from "@/components/ui/price";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 
 export const metadata: Metadata = {
@@ -144,6 +145,22 @@ export default function UiKitPage() {
               autoComplete="off"
             />
             <TextField id="kit-disabled" label="Kupon kodu" defaultValue="YAZ10" disabled />
+            <TextAreaField
+              id="kit-message"
+              label="Mesaj"
+              rows={4}
+              maxLength={2000}
+              hint="En fazla 2000 karakter."
+              className="sm:col-span-2"
+            />
+            <TextAreaField
+              id="kit-note"
+              label="Sipariş notu"
+              rows={3}
+              defaultValue="Kapıya"
+              error="Not en az 10 karakter olmalı."
+            />
+            <TextAreaField id="kit-note-disabled" label="Teslimat notu" rows={3} disabled />
           </div>
         </Section>
 
