@@ -8,7 +8,7 @@ body:
       value: |
         Başlığa işi tek cümleyle yaz (ör. "Sepet sayfasında satırları listele ve adedi değiştir").
         Bir issue tek bir PR'a sığacak kadar iş taşır; daha büyük işi birden çok issue'ya böl.
-        Açtıktan sonra işin zorluğuna göre tek bir model etiketi ekle (`model:sonnet`, `model:opus` ya da `model:fable`; ölçütler `CLAUDE.md` içinde). İşi başlatmak için `active` etiketini ekle.
+        Açtıktan sonra işin zorluğuna göre tek bir model etiketi ekle (`model:sonnet`, `model:opus` ya da `model:fable`; ölçütler `CLAUDE.md` içinde) ve bir efor etiketi (`effort:low`, `effort:medium`, `effort:high` ya da `effort:xhigh`; yoksa `medium`). İşi başlatmak için `active` etiketini ekle.
         Parola, anahtar, adres, telefon gibi gizli ve kişisel verileri buraya yazma; bu depo herkese açık.
   - type: textarea
     id: problem

@@ -1,13 +1,65 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Components use the semantic names below (bg-primary,
+ * text-muted, border-border), never raw palette classes, so the look of the
+ * whole site changes from this one block.
+ */
 :root {
   --background: #ffffff;
+  --surface: #f4f4f5;
   --foreground: #171717;
+  --muted: #71717a;
+  --border: #e4e4e7;
+  --border-strong: #a1a1aa;
+
+  --primary: #171717;
+  --primary-hover: #3f3f46;
+  --on-primary: #ffffff;
+
+  --accent: #4f46e5;
+  --accent-surface: #eef2ff;
+  --on-accent: #ffffff;
+
+  --success: #047857;
+  --success-surface: #ecfdf5;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-surface: #fef2f2;
+  --on-danger: #ffffff;
+  --warning: #b45309;
+  --warning-surface: #fffbeb;
+
+  --ring: #171717;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+
+  --color-accent: var(--accent);
+  --color-accent-surface: var(--accent-surface);
+  --color-on-accent: var(--on-accent);
+
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-surface: var(--danger-surface);
+  --color-on-danger: var(--on-danger);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+
+  --color-ring: var(--ring);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

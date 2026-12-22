@@ -41,10 +41,18 @@ Bir iş, aşağıdaki "İş akışı" bölümündeki dört aşamadan geçmeden b
 
 Kod değiştiren her iş sırayla dört aşamadan geçer: **geliştirme → test → code review → belgeler**. Commit ve PR, dördü de tamamlandıktan sonra gelir.
 
-1. **Geliştirme.** Issue'dan gelen işte issue'nun model etiketindeki modelle yürütülür (bkz. [Issue'lar ve model etiketi](#issuelar-ve-model-etiketi)). Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)).
+1. **Geliştirme.** Issue'dan gelen işte issue'nun model etiketindeki modelle yürütülür (bkz. [Issue'lar, model ve efor etiketi](#issuelar-model-ve-efor-etiketi)). Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)). Yeni sayfa, yeni bileşen ya da görünüm değişikliği içeren işte arayüz kısmını `ui-builder` ajanına yazdır (`.claude/agents/ui-builder.md`); servis, action ve doğrulama sende kalır.
 2. **Test.** `test-writer` ajanını çalıştır (`.claude/agents/test-writer.md`). Ajan değişen davranışın birim testlerini yazar ve `pnpm lint`, `pnpm typecheck`, `pnpm test` komutlarını çalıştırır; yalnızca `*.test.ts` dosyalarına dokunur. Üçü de temiz geçene kadar düzelt. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
 3. **Code review.** `code-reviewer` ajanını çalıştır (`.claude/agents/code-reviewer.md`). Ajan salt okunurdur: bulur ve raporlar, düzeltmeyi kodu yazan yapar.
 4. **Belgeler.** Review bulguları kapandıktan sonra `docs-writer` ajanını çalıştır (`.claude/agents/docs-writer.md`). Ajan `README.md`, `.env.example` ve bu dosyanın betimleyici bölümlerini kodla eşitler; koda ve kurallara dokunmaz.
+
+Geliştirme aşamasında `ui-builder` kuralları:
+
+- Ajan konuşmayı görmez. Görev metninde ne çizileceğini, hangi sayfada duracağını, kullanacağı servis fonksiyonlarını ya da action'ları ve varsa issue numarasını ver.
+- Ajanın ihtiyaç duyacağı servis ve action'ı ondan önce yaz; ajan eksik veriyi uydurmaz, raporlar.
+- Ajan test yazmaz. Raporundaki "Test gerektiren mantık" listesini 2. aşamada `test-writer` ajanına beklenen davranış olarak aktar.
+- Ajan görünümü doğrulayamaz. Raporundaki "Tarayıcıda bakılacaklar" listesini kendin dene ya da kullanıcıya bildir.
+- Ajanın bildirdiği kararları (bağımlılık, görsel kaynağı, token değeri) kendin verme; kullanıcıya sor.
 
 Test aşamasının kuralları:
 
@@ -72,7 +80,7 @@ Belgeler aşamasının kuralları:
 - Ajan "değişiklik gerekmedi" diyebilir; bu geçerli bir sonuçtur.
 - Ajanın raporladığı kural çelişkilerini kendin çözme; kullanıcıya ilet.
 
-## Issue'lar ve model etiketi
+## Issue'lar, model ve efor etiketi
 
 Bir issue oluştururken ona işin zorluğuna göre tek bir model etiketi ver. `/solve-issue` geliştirme aşamasını bu etiketteki modelle yürütür.
 
@@ -82,9 +90,20 @@ Bir issue oluştururken ona işin zorluğuna göre tek bir model etiketi ver. `/
 | `model:opus` | Opus 5.5 | Birden çok katmana yayılan ama kuralları belli olan iş: yeni servis, yeni Server Action, yeni sayfa, model + servis + arayüz zinciri, cache ve tazeleme davranışı. |
 | `model:fable` | Fable 5.2 | Hatası pahalı ya da belirsizliği yüksek iş: eşzamanlılık, atomik güncelleme ve transaction; ödeme ve webhook; kimlik doğrulama ve yetki; sipariş ve stok tutarlılığı; mimari karar; geniş refactor. |
 
+Model etiketinin yanına tek bir efor etiketi ver. Efor, modelin iş üzerinde ne kadar düşüneceğini belirler; `/solve-issue` geliştirme aşamasını, GitHub'daki `active` koşusu ise bütün koşuyu bu eforla yürütür.
+
+| Etiket | Ne zaman |
+| --- | --- |
+| `effort:low` | Mekanik iş: metin, stil, yeniden adlandırma, tek satırlık düzeltme. |
+| `effort:medium` | Sıradan iş; etiket yoksa varsayılan. |
+| `effort:high` | Birkaç katmanın birlikte düşünülmesi gereken ya da sınır durumu çok olan iş. |
+| `effort:xhigh` | Hatası pahalı iş: eşzamanlılık, para, stok ve sipariş tutarlılığı, kimlik doğrulama, mimari karar. |
+
 - Para, stok, sipariş durumu, yetki ya da kişisel veriye dokunan iş en az `model:opus` alır.
 - İki etiket arasında kaldığında üsttekini seç ve issue'da kısaca nedenini yaz.
-- Issue metni bu depodaki başlıkları taşır: Sorun, Kapsam, Kapsam dışı, Uyulacak kurallar, Karar bekleyenler ya da Alınan kararlar, Kabul ölçütleri.
+- Issue metni bu depodaki başlıkları taşır: Sorun, Kapsam ya da Görevler, Kapsam dışı, Uyulacak kurallar, Karar bekleyenler ve Alınan kararlar, Kabul ölçütleri. Görev issue'ları `.github/ISSUE_TEMPLATE/task.yml`, hata bildirimleri `bug.yml` şablonuyla açılır.
+- **Görevler** listesi kapsamın kendisidir: her madde yapılır, listede olmayan iş yapılmaz.
+- Efor etiketi olmayan issue `medium` eforla çözülür.
 - Etiketi olmayan bir issue çözülürken modeli bu tabloya göre seç ve seçimini kullanıcıya söyle; issue'nun etiketini kendiliğinden değiştirme.
 
 ## Klasör yapısı
@@ -95,9 +114,12 @@ src/
   app/
     (store)/        # vitrin; ana sayfa (ürün listesi) ve urun/[slug] (ürün detayı)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
+    ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
+    globals.css     # tasarım token'ları: anlam adlı renkler ve Tailwind tema eşlemesi
     layout.tsx      # kök layout (lang="tr", fontlar)
   components/
     store/          # vitrin bileşenleri
+    ui/             # UI seti: alan bilgisi taşımayan yapı taşları (buton, form alanı, rozet, ikon vb.)
   lib/
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
@@ -108,6 +130,7 @@ src/
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
+    ui.ts           # cn (sınıf adlarını birleştirir, çakışanı çözmez) ve fieldAria (form alanının ipucu/hata ARIA bağı)
     variant-selection.ts  # ürün sayfasındaki renk/beden seçiminin mantığı
     db/
       connect.ts    # connectDB
@@ -118,7 +141,7 @@ src/
 
 Testler, sınadıkları dosyanın yanında aynı adla `*.test.ts` olarak durur.
 
-Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/ui` ve `components/admin`; `services` altında order, inventory.
+Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/admin`; `services` altında order, inventory.
 
 ## Mimari kurallar
 
@@ -128,6 +151,18 @@ Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kate
 - Servisler `next/*` import etmez; `scripts/` ve testler de onları kullanır.
 - Her Server Action ve route handler girdisini Zod ile doğrular ve yetkiyi kendi içinde kontrol eder. Arayüzde butonu gizlemek yetki kontrolü değildir.
 - Fiyat, stok ve indirim her zaman sunucuda veritabanından hesaplanır. İstemciden gelen fiyata asla güvenme.
+
+### Arayüz
+
+Görünüm tek bir setten gelir; `/ui-kit` sayfası (yalnızca geliştirmede açılır) setin tamamını gösterir.
+
+- Renk yalnızca `globals.css` içindeki token sınıflarıyla verilir (`bg-primary`, `text-muted`, `border-border`). Yeni kodda ham palet sınıfı (`bg-zinc-900`), hex ya da keyfi renk değeri yazma; gerekiyorsa yeni bir anlam token'ı ekle. Var olan bir token'ın değerini değiştirmek bütün siteyi değiştirir; kullanıcıya sor.
+- Buton, form alanı, seçim çipi, rozet, bildirim, fiyat, iskelet, boş durum ve ikon `components/ui` setinden kullanılır; elle yeniden yazılmaz. Eksik bir yapı taşı sete eklenir ve `/ui-kit` sayfasına örneği konur.
+- `components/ui` alan bilgisi taşımaz: servis tipi import etmez, veri okumaz. Ürüne ya da sepete özgü birleşik bileşen `components/store` ya da `components/admin` altında durur.
+- Set bileşenlerinin `className` prop'u yerleşim içindir; renk ve boyut varyantla seçilir. Çakışan sınıfları çözen bir araç yok.
+- Bileşen kütüphanesi, ikon paketi ve sınıf birleştirme paketi kurulu değil; eklemek kullanıcının kararıdır.
+- Set gelmeden önce yazılmış vitrin bileşenleri `zinc-*` sınıfları taşır; değiştirilen öğeler token'a çevrilir, dokunulmayan dosya taşınmaz.
+- Koyu tema yok; `dark:` sınıfı ekleme.
 
 ### Next.js 16 ve Cache Components
 
