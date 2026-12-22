@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cartItemCount,
   countCartItems,
   maxLineQuantity,
   MAX_CART_LINES,
@@ -105,5 +106,42 @@ describe("countCartItems", () => {
         { sku: "TS-M", quantity: 1 },
       ]),
     ).toBe(5);
+  });
+});
+
+describe("cartItemCount", () => {
+  it.each([
+    ["there is no cart", null],
+    ["the read returned nothing", undefined],
+    ["the cart has no items field", {}],
+    ["the items field is null", { items: null }],
+    ["the cart is empty", { items: [] }],
+  ])("is zero when %s", (_label, cart) => {
+    expect(cartItemCount(cart)).toBe(0);
+  });
+
+  it("counts units, not lines: 2 t-shirts and 1 pair of socks make 3", () => {
+    expect(cartItemCount({ items: [{ quantity: 2 }, { quantity: 1 }] })).toBe(3);
+  });
+
+  it("sums a single line's quantity", () => {
+    expect(cartItemCount({ items: [{ quantity: MAX_QUANTITY_PER_LINE }] })).toBe(
+      MAX_QUANTITY_PER_LINE,
+    );
+  });
+
+  it("sums every line of a full cart", () => {
+    const items = Array.from({ length: MAX_CART_LINES }, () => ({
+      quantity: MAX_QUANTITY_PER_LINE,
+    }));
+    expect(cartItemCount({ items })).toBe(MAX_CART_LINES * MAX_QUANTITY_PER_LINE);
+  });
+
+  it("never yields a negative or fractional total from a malformed document", () => {
+    const total = cartItemCount({
+      items: [{ quantity: 2 }, { quantity: -5 }, { quantity: 1.5 }, { quantity: "3" }, {}],
+    });
+    expect(Number.isSafeInteger(total)).toBe(true);
+    expect(total).toBeGreaterThanOrEqual(0);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  cartItemCount,
   countCartItems,
   maxLineQuantity,
   MAX_CART_LINES,
@@ -109,4 +110,25 @@ export async function addToCart(owner: CartOwner, input: unknown): Promise<AddTo
   }
 
   throw new Error("Could not update the cart after several attempts");
+}
+
+/**
+ * Total units in the owner's cart, or `0` when there is no cart. Only reads:
+ * never creates a cart. A guest id that is not shaped like one we issue is
+ * treated as "no cart" and never reaches the query.
+ */
+export async function getCartItemCount(owner: CartOwner): Promise<number> {
+  if (!("guestId" in owner)) {
+    throw new Error("Member carts are not implemented yet");
+  }
+
+  const parsedGuestId = guestIdSchema.safeParse(owner.guestId);
+  if (!parsedGuestId.success) return 0;
+
+  await connectDB();
+
+  const cart = await CartModel.findOne({ guestId: parsedGuestId.data })
+    .select({ _id: 0, "items.quantity": 1 })
+    .lean();
+  return cartItemCount(cart);
 }

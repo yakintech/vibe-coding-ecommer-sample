@@ -14,7 +14,7 @@ vi.mock("@/lib/db/models/cart", () => ({
 }));
 
 import { MAX_CART_LINES } from "@/lib/cart";
-import { addToCart } from "./cart";
+import { addToCart, getCartItemCount } from "./cart";
 
 const guest = { guestId: "3f0c2a4e-9b1d-4c7a-8e2f-5a6b7c8d9e0f" };
 const productId = { toString: () => "65f000000000000000000001" };
@@ -303,6 +303,115 @@ describe("addToCart under concurrency", () => {
       .mockReturnValueOnce(query(new Error("connection lost")));
 
     await expect(addToCart(guest, { sku: SKU, quantity: 1 })).rejects.toThrow("connection lost");
+    expect(cartFindOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("getCartItemCount", () => {
+  /** Like `query`, but records the `.select()` projection and whether `.lean()` was used. */
+  function spiedQuery(outcome: unknown) {
+    const select = vi.fn();
+    const lean = vi.fn(() =>
+      outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome),
+    );
+    const chain = {
+      select: (projection: unknown) => {
+        select(projection);
+        return chain;
+      },
+      lean,
+    };
+    return { chain, select, lean };
+  }
+
+  function expectNoWrite() {
+    expect(cartFindOneAndUpdate).not.toHaveBeenCalled();
+    expect(productFindOne).not.toHaveBeenCalled();
+  }
+
+  it("is zero when the guest has no cart, and creates none", async () => {
+    cartFindOne.mockReturnValue(query(null));
+
+    expect(await getCartItemCount(guest)).toBe(0);
+    expect(connectDB).toHaveBeenCalledOnce();
+    expect(cartFindOne).toHaveBeenCalledWith({ guestId: guest.guestId });
+    expectNoWrite();
+  });
+
+  it("is zero for an empty cart", async () => {
+    cartFindOne.mockReturnValue(query({ items: [] }));
+
+    expect(await getCartItemCount(guest)).toBe(0);
+    expectNoWrite();
+  });
+
+  it("sums units across lines: 2 t-shirts and 1 pair of socks make 3", async () => {
+    cartFindOne.mockReturnValue(
+      query({
+        items: [
+          { sku: "TS-BASIC-SIYAH-M", quantity: 2 },
+          { sku: "SK-CIZGILI-36-40", quantity: 1 },
+        ],
+      }),
+    );
+
+    expect(await getCartItemCount(guest)).toBe(3);
+    expectNoWrite();
+  });
+
+  it("filters by the owner's guest id only, and reads a lean document", async () => {
+    const spied = spiedQuery({ items: [{ quantity: 4 }] });
+    cartFindOne.mockReturnValue(spied.chain);
+
+    expect(await getCartItemCount(guest)).toBe(4);
+    expect(cartFindOne).toHaveBeenCalledOnce();
+    expect(cartFindOne).toHaveBeenCalledWith({ guestId: guest.guestId });
+    expect(spied.select).toHaveBeenCalledWith({ _id: 0, "items.quantity": 1 });
+    expect(spied.lean).toHaveBeenCalledOnce();
+  });
+
+  it("returns a plain number and nothing of the cart document", async () => {
+    cartFindOne.mockReturnValue(
+      query({ _id: "cart-id", guestId: guest.guestId, items: [{ sku: SKU, quantity: 2 }] }),
+    );
+
+    const count = await getCartItemCount(guest);
+    expect(typeof count).toBe("number");
+    expect(count).toBe(2);
+  });
+
+  it.each([
+    ["an operator object", { $ne: null }],
+    ["a regex operator", { $regex: ".*" }],
+    ["an empty string", ""],
+    ["a too short id", "abc"],
+    ["an id with characters we never issue", "3f0c2a4e 9b1d/4c7a.8e2f"],
+    ["a number", 42],
+    ["undefined", undefined],
+  ])("treats %s as no cart without touching the database", async (_label, guestId) => {
+    expect(await getCartItemCount({ guestId: guestId as unknown as string })).toBe(0);
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(cartFindOne).not.toHaveBeenCalled();
+    expectNoWrite();
+  });
+
+  it("does not handle member carts yet and fails closed", async () => {
+    await expect(getCartItemCount({ userId: "65f000000000000000000002" })).rejects.toThrow();
+    expect(cartFindOne).not.toHaveBeenCalled();
+    expectNoWrite();
+  });
+
+  it("passes a database error on instead of reporting an empty cart", async () => {
+    cartFindOne.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(getCartItemCount(guest)).rejects.toThrow("connection lost");
+    expectNoWrite();
+  });
+
+  it("passes a connection error on without querying", async () => {
+    connectDB.mockRejectedValue(new Error("server selection timed out"));
+
+    await expect(getCartItemCount(guest)).rejects.toThrow();
     expect(cartFindOne).not.toHaveBeenCalled();
   });
 });

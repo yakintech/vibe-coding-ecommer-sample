@@ -4,6 +4,7 @@ import {
   addToCartMessage,
   CART_ERROR_MESSAGE,
   failedAddLogEntry,
+  failedCountLogEntry,
   rejectedAddLogEntry,
   type AddToCartFailure,
 } from "./cart-feedback";
@@ -169,6 +170,66 @@ describe("failedAddLogEntry", () => {
 
   it("is plain and serializable", () => {
     const entry = failedAddLogEntry(mongoDuplicateKeyError());
+    expect(structuredClone(entry)).toStrictEqual(entry);
+  });
+});
+
+describe("failedCountLogEntry", () => {
+  function mongoErrorQuotingTheCart() {
+    const error = new Error(
+      `Executor error during find command :: caused by :: guestId "${GUEST_ID}" mongodb://app:s3cret@db.internal:27017/ecommerce`,
+    );
+    error.name = "MongoServerError";
+    return Object.assign(error, { code: 96, keyValue: { guestId: GUEST_ID } });
+  }
+
+  it("records a failed count read under its own event with only the name and code", () => {
+    expect(failedCountLogEntry(mongoErrorQuotingTheCart())).toStrictEqual({
+      event: "cart.count.failed",
+      errorName: "MongoServerError",
+      errorCode: 96,
+    });
+  });
+
+  it("leaves the message, the stack, the cart id and the connection string out", () => {
+    const error = mongoErrorQuotingTheCart();
+    const logged = JSON.stringify(failedCountLogEntry(error));
+    expect(logged).not.toContain(GUEST_ID);
+    expect(logged).not.toContain("Executor error");
+    expect(logged).not.toContain("mongodb://");
+    expect(logged).not.toContain("s3cret");
+    expect(logged).not.toContain("cart-feedback.test");
+    expect(logged).not.toContain("stack");
+    expect(logged).not.toContain("message");
+  });
+
+  it("drops a code that is not a string or a number", () => {
+    const error = Object.assign(new Error("boom"), { code: { guestId: GUEST_ID } });
+    expect(failedCountLogEntry(error)).toStrictEqual({
+      event: "cart.count.failed",
+      errorName: "Error",
+    });
+  });
+
+  it.each([
+    ["a string", `cart ${GUEST_ID} is broken`],
+    ["a plain object with a message", { message: `cart ${GUEST_ID} is broken` }],
+    ["null", null],
+    ["undefined", undefined],
+  ])("records a thrown value that is %s as an unknown error", (_label, thrown) => {
+    const entry = failedCountLogEntry(thrown);
+    expect(entry).toStrictEqual({ event: "cart.count.failed", errorName: "UnknownError" });
+    expect(JSON.stringify(entry)).not.toContain(GUEST_ID);
+  });
+
+  it("does not change the event of a failed add", () => {
+    const error = mongoErrorQuotingTheCart();
+    expect(failedAddLogEntry(error).event).toBe("cart.add.failed");
+    expect(failedCountLogEntry(error).event).toBe("cart.count.failed");
+  });
+
+  it("is plain and serializable", () => {
+    const entry = failedCountLogEntry(mongoErrorQuotingTheCart());
     expect(structuredClone(entry)).toStrictEqual(entry);
   });
 });
