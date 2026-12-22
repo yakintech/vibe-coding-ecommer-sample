@@ -43,7 +43,8 @@ const optionClass =
   "peer-disabled:cursor-not-allowed peer-disabled:opacity-40";
 
 const stepperClass =
-  "flex size-10 items-center justify-center text-lg disabled:cursor-not-allowed disabled:text-zinc-300 " +
+  "flex size-10 cursor-pointer first:rounded-l-md last:rounded-r-md items-center justify-center text-lg hover:bg-zinc-100 active:bg-zinc-200 " +
+  "disabled:cursor-not-allowed disabled:text-zinc-300 disabled:hover:bg-transparent disabled:active:bg-transparent " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900";
 
 const initialState: AddToCartFormState = null;
@@ -228,7 +229,7 @@ export function VariantPicker({ variants, priceFrom }: VariantPickerProps) {
           type="submit"
           disabled={button.disabled}
           aria-describedby={button.hint ? hintId : undefined}
-          className="w-full rounded-md bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
+          className="w-full cursor-pointer rounded-md bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-700 active:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
         >
           {button.label}
         </button>
