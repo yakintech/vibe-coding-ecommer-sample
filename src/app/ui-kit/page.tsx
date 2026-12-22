@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import {
   CartIcon,
   CheckIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   MenuIcon,
@@ -235,6 +236,7 @@ export default function UiKitPage() {
             <UserIcon />
             <MenuIcon />
             <CloseIcon />
+            <ChevronLeftIcon />
             <ChevronRightIcon />
             <CheckIcon />
             <TrashIcon />
