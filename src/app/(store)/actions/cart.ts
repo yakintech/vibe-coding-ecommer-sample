@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import type { AddToCartActionResult, AddToCartFormState } from "@/lib/add-to-cart";
 import {
   addToCartMessage,
   CART_ERROR_MESSAGE,
@@ -9,11 +10,7 @@ import {
 } from "@/lib/cart-feedback";
 import { createGuestId, readGuestId, writeGuestId } from "@/lib/cart-session";
 import { addToCart } from "@/lib/services/cart";
-import { addToCartInputSchema } from "@/lib/validators/cart";
-
-export type AddToCartActionResult =
-  | { ok: true; /** Total units in the cart after the add. */ itemCount: number }
-  | { ok: false; message: string };
+import { addToCartFormInput, addToCartInputSchema } from "@/lib/validators/cart";
 
 /**
  * Adds a variant to the visitor's guest cart. Takes `{ sku, quantity }` and
@@ -46,4 +43,17 @@ export async function addToCartAction(input: unknown): Promise<AddToCartActionRe
     console.error(JSON.stringify(failedAddLogEntry(error)));
     return { ok: false, message: CART_ERROR_MESSAGE };
   }
+}
+
+/**
+ * The product page's "Sepete ekle" form, for `useActionState`. Works without
+ * JavaScript too: the browser posts the form and the page comes back with the
+ * result. Only the form's `sku` and `quantity` fields are read; the previous
+ * state is ignored, since it comes back from the browser like any other input.
+ */
+export async function addToCartFormAction(
+  _previous: AddToCartFormState,
+  formData: FormData,
+): Promise<AddToCartActionResult> {
+  return addToCartAction(addToCartFormInput(formData));
 }

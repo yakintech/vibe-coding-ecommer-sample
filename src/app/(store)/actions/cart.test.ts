@@ -20,7 +20,7 @@ vi.mock("@/lib/services/cart", () => ({ addToCart }));
 import { GUEST_CART_TTL_SECONDS } from "@/lib/cart";
 import { addToCartMessage, CART_ERROR_MESSAGE } from "@/lib/cart-feedback";
 import { guestIdSchema } from "@/lib/validators/cart";
-import { addToCartAction } from "./cart";
+import { addToCartAction, addToCartFormAction } from "./cart";
 
 const COOKIE_ID = "3f0c2a4e-9b1d-4c7a-8e2f-5a6b7c8d9e0f";
 const ATTACKER_ID = "99999999-aaaa-4bbb-8ccc-dddddddddddd";
@@ -368,5 +368,164 @@ describe("addToCartAction failure", () => {
     });
     expect(addToCart).not.toHaveBeenCalled();
     expect(cookieSet).not.toHaveBeenCalled();
+  });
+});
+
+describe("addToCartFormAction", () => {
+  function form(fields: Record<string, string>): FormData {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(fields)) data.append(name, value);
+    return data;
+  }
+
+  it("adds the form's variant with the quantity as a number", async () => {
+    jar.set("guestId", COOKIE_ID);
+    addToCart.mockResolvedValue({ ok: true, itemCount: 2 });
+
+    expect(await addToCartFormAction(null, form({ sku: SKU, quantity: "2" }))).toStrictEqual({
+      ok: true,
+      itemCount: 2,
+    });
+    expect(addToCart).toHaveBeenCalledTimes(1);
+    expect(addToCart).toHaveBeenCalledWith({ guestId: COOKIE_ID }, { sku: SKU, quantity: 2 });
+  });
+
+  it("adds a socks variant from the form", async () => {
+    jar.set("guestId", COOKIE_ID);
+    await addToCartFormAction(null, form({ sku: SOCKS_SKU, quantity: "1" }));
+    expect(addToCart).toHaveBeenCalledWith({ guestId: COOKIE_ID }, { sku: SOCKS_SKU, quantity: 1 });
+  });
+
+  it("passes only sku and quantity on to the service, whatever else the form carries", async () => {
+    jar.set("guestId", COOKIE_ID);
+    await addToCartFormAction(
+      null,
+      form({
+        sku: SKU,
+        quantity: "3",
+        price: "1",
+        unitPrice: "1",
+        productId: "65f000000000000000000001",
+        guestId: ATTACKER_ID,
+        userId: "65f000000000000000000002",
+        stock: "999",
+      }),
+    );
+    expect(addToCart).toHaveBeenCalledTimes(1);
+    expect(addToCart).toHaveBeenCalledWith({ guestId: COOKIE_ID }, { sku: SKU, quantity: 3 });
+  });
+
+  it("does not adopt a guestId field from the form when the visitor has no cookie", async () => {
+    await addToCartFormAction(null, form({ sku: SKU, quantity: "1", guestId: ATTACKER_ID }));
+    expect(ownerGuestId()).not.toBe(ATTACKER_ID);
+    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls[0][1]).not.toBe(ATTACKER_ID);
+  });
+
+  it.each([
+    ["no previous answer", null],
+    ["a previous success", { ok: true as const, itemCount: 99 }],
+    ["a previous refusal", { ok: false as const, message: "Ürün sepete eklendi." }],
+    [
+      "a forged previous state",
+      { ok: true, itemCount: 5, sku: "OTHER-SKU", quantity: 9, guestId: ATTACKER_ID } as unknown as null,
+    ],
+  ])("ignores the previous state when it is %s", async (_label, previous) => {
+    jar.set("guestId", COOKIE_ID);
+    addToCart.mockResolvedValue({ ok: true, itemCount: 1 });
+
+    expect(await addToCartFormAction(previous, form({ sku: SKU, quantity: "1" }))).toStrictEqual({
+      ok: true,
+      itemCount: 1,
+    });
+    expect(addToCart).toHaveBeenCalledWith({ guestId: COOKIE_ID }, { sku: SKU, quantity: 1 });
+  });
+
+  it("does not read form fields from the previous state", async () => {
+    const previous = form({ sku: SKU, quantity: "1" }) as unknown as null;
+    const result = await addToCartFormAction(previous, form({}));
+    expect(result).toStrictEqual({ ok: false, message: addToCartMessage("invalid-input") });
+    expect(addToCart).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["empty", ""],
+    ["zero", "0"],
+    ["negative", "-1"],
+    ["a decimal", "1.5"],
+    ["exponent notation", "1e1"],
+    ["letters", "abc"],
+    ["a very large number", "99999999999999999999"],
+    ["above the per-line limit", "11"],
+  ])(
+    "refuses a quantity that is %s without calling the service or writing a cookie",
+    async (_label, quantity) => {
+      jar.set("guestId", COOKIE_ID);
+      expect(await addToCartFormAction(null, form({ sku: SKU, quantity }))).toStrictEqual({
+        ok: false,
+        message: addToCartMessage("invalid-input"),
+      });
+      expect(addToCart).not.toHaveBeenCalled();
+      expect(cookieSet).not.toHaveBeenCalled();
+      expect(cacheCalls()).toEqual([]);
+    },
+  );
+
+  it("refuses a form without a SKU", async () => {
+    expect(await addToCartFormAction(null, form({ quantity: "1" }))).toStrictEqual({
+      ok: false,
+      message: addToCartMessage("invalid-input"),
+    });
+    expect(addToCart).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["undefined", undefined],
+    ["null", null],
+    ["a plain object with valid fields", { sku: SKU, quantity: 1 }],
+    ["a string", "sku=TS-BASIC-SIYAH-M&quantity=1"],
+  ])("refuses input that is not form data (%s) without throwing", async (_label, input) => {
+    await expect(addToCartFormAction(null, input as unknown as FormData)).resolves.toStrictEqual({
+      ok: false,
+      message: addToCartMessage("invalid-input"),
+    });
+    expect(addToCart).not.toHaveBeenCalled();
+    expect(cookieSet).not.toHaveBeenCalled();
+  });
+
+  it("shows a stock refusal as its Turkish message and writes no cookie", async () => {
+    addToCart.mockResolvedValue({ ok: false, reason: "insufficient-stock", stock: 3 });
+    expect(await addToCartFormAction(null, form({ sku: SKU, quantity: "4" }))).toStrictEqual({
+      ok: false,
+      message: addToCartMessage("insufficient-stock"),
+    });
+    expect(cookieSet).not.toHaveBeenCalled();
+  });
+
+  it("writes the cookie only on a successful add", async () => {
+    await addToCartFormAction(null, form({ sku: SKU, quantity: "1" }));
+    const guestId = ownerGuestId();
+    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls[0][0]).toBe("guestId");
+    expect(cookieSet.mock.calls[0][1]).toBe(guestId);
+  });
+
+  it("returns only the item count on success", async () => {
+    addToCart.mockResolvedValue({ ok: true, itemCount: 4, lines: [{ sku: SKU, quantity: 4 }], stock: 12 });
+    expect(await addToCartFormAction(null, form({ sku: SKU, quantity: "4" }))).toStrictEqual({
+      ok: true,
+      itemCount: 4,
+    });
+  });
+
+  it("answers with the general message and writes nothing when the service throws", async () => {
+    jar.set("guestId", COOKIE_ID);
+    addToCart.mockRejectedValue(new Error(`E11000 dup key: { guestId: "${COOKIE_ID}" }`));
+
+    const result = await addToCartFormAction(null, form({ sku: SKU, quantity: "1" }));
+
+    expect(result).toStrictEqual({ ok: false, message: CART_ERROR_MESSAGE });
+    expect(cookieSet).not.toHaveBeenCalled();
+    expect(cacheCalls()).toEqual([]);
   });
 });
