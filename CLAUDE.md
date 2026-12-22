@@ -112,7 +112,7 @@ Model etiketinin yanına tek bir efor etiketi ver. Efor, modelin iş üzerinde n
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (ürün listesi) ve urun/[slug] (ürün detayı)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi) ve urun/[slug] (ürün detayı)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
     globals.css     # tasarım token'ları: anlam adlı renkler ve Tailwind tema eşlemesi
@@ -127,6 +127,8 @@ src/
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
     catalog.ts      # kategoriler ve kategoriye göre bedenler
+    home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
+    home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
