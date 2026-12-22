@@ -15,9 +15,13 @@ Tişört ve çorap satan, orta büyüklükte bir e-ticaret sitesi. Vitrin (müş
 - Arayüz dili Türkçe, para birimi TRY. Kod, değişken adları ve commit mesajları İngilizce.
 - Vitrin adresleri de Türkçedir (`/urun/[slug]`); `app/(store)` altındaki klasör adları adresi izler.
 
+### Verilen kararlar
+
+- **Deploy ortamı:** DigitalOcean App Platform (Web Service). `main` dalından yayınlanır; build `pnpm install --frozen-lockfile && pnpm build`, çalıştırma `pnpm start`. `MONGODB_URI` çalışma zamanında şifreli değişken olarak, `NEXT_PUBLIC_SITE_URL` build sırasında da verilir. Veritabanı MongoDB Atlas'tadır; Atlas ağ erişimi yalnızca uygulamanın sabit çıkış IP'lerine açılır.
+
 ### Henüz karar verilmeyenler
 
-Kimlik doğrulama kütüphanesi, ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi, deploy ortamı. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
+Kimlik doğrulama kütüphanesi, ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi, rate limit altyapısı. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
 
 ## Komutlar
 
