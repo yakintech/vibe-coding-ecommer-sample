@@ -1,0 +1,49 @@
+"use server";
+
+import { refresh } from "next/cache";
+import {
+  addToCartMessage,
+  CART_ERROR_MESSAGE,
+  failedAddLogEntry,
+  rejectedAddLogEntry,
+} from "@/lib/cart-feedback";
+import { createGuestId, readGuestId, writeGuestId } from "@/lib/cart-session";
+import { addToCart } from "@/lib/services/cart";
+import { addToCartInputSchema } from "@/lib/validators/cart";
+
+export type AddToCartActionResult =
+  | { ok: true; /** Total units in the cart after the add. */ itemCount: number }
+  | { ok: false; message: string };
+
+/**
+ * Adds a variant to the visitor's guest cart. Takes `{ sku, quantity }` and
+ * nothing else: the cart id comes from the cookie, price and stock from the
+ * database. The cookie is first written here, on a successful add, so a
+ * visitor who only browses gets neither a cookie nor a cart.
+ */
+export async function addToCartAction(input: unknown): Promise<AddToCartActionResult> {
+  const parsed = addToCartInputSchema.safeParse(input);
+  if (!parsed.success) {
+    console.warn(JSON.stringify(rejectedAddLogEntry("invalid-input")));
+    return { ok: false, message: addToCartMessage("invalid-input") };
+  }
+
+  try {
+    const guestId = (await readGuestId()) ?? createGuestId();
+    const result = await addToCart({ guestId }, parsed.data);
+    if (!result.ok) {
+      // An unknown SKU is free text from the client; only log one the catalog has.
+      const knownSku = result.reason === "not-found" ? undefined : parsed.data.sku;
+      console.warn(JSON.stringify(rejectedAddLogEntry(result.reason, knownSku)));
+      return { ok: false, message: addToCartMessage(result.reason) };
+    }
+
+    await writeGuestId(guestId);
+    // The cart is per-visitor and never cached; rerender what shows it.
+    refresh();
+    return { ok: true, itemCount: result.itemCount };
+  } catch (error) {
+    console.error(JSON.stringify(failedAddLogEntry(error)));
+    return { ok: false, message: CART_ERROR_MESSAGE };
+  }
+}

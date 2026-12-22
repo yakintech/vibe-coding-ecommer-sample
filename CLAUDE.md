@@ -79,11 +79,14 @@ scripts/seed.ts     # örnek veri
 src/
   app/
     (store)/        # vitrin; ana sayfa (ürün listesi) ve urun/[slug] (ürün detayı)
+      actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
     layout.tsx      # kök layout (lang="tr", fontlar)
   components/
     store/          # vitrin bileşenleri
   lib/
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü) ve ekleme kararı
+    cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı ve log kayıtları
+    cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
