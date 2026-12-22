@@ -13,7 +13,7 @@ body:
   - type: textarea
     id: problem
     attributes:
-      label: Sorun
+      label: İş
       description: Bu iş neden yapılıyor? Şu an ne eksik ya da kim neyi yapamıyor? Çözümü değil ihtiyacı yaz.
       placeholder: Müşteri sepete ürün ekleyebiliyor ama sepetinde ne olduğunu göremiyor ve adedi değiştiremiyor.
     validations:
@@ -38,7 +38,6 @@ body:
         - Kupon ve indirim
         - Üye sepeti (yalnızca misafir sepeti)
     validations:
-      required: true
   - type: textarea
     id: acceptance
     attributes:
@@ -48,7 +47,6 @@ body:
         - [ ] 
         - [ ] 
     validations:
-      required: true
   - type: textarea
     id: decisions
     attributes:
@@ -58,14 +56,12 @@ body:
         - Sayfa adresi /sepet
         - Adet 0 yapılırsa satır silinir
     validations:
-      required: true
   - type: textarea
     id: open-questions
     attributes:
       label: Karar bekleyenler
       description: Henüz karar vermediğin noktalar. Buraya bir şey yazarsan iş koda başlamadan önce durur ve sana sorar. Yoksa "yok" yaz.
     validations:
-      required: true
   - type: textarea
     id: rules
     attributes:
