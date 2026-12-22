@@ -3,7 +3,7 @@
 Bu dosya, projede yazılan her kodun uyması gereken güvenlik kurallarını tanımlar. Başlıklar **OWASP Top 10:2025** sırasını izler; ayrıntı gereken yerde **OWASP ASVS 5.0** ve **OWASP Cheat Sheet Series** esas alınır.
 
 - `CLAUDE.md` içindeki mimari ve iş kuralları (Zod doğrulaması, sunucuda fiyat hesabı, atomik stok düşme, webhook ile ödeme onayı) burada tekrar edilmez, yalnızca genişletilir. İkisi çelişirse daha sıkı olan geçerlidir.
-- Kimlik doğrulama, ödeme, görsel depolama, e-posta, rate limit altyapısı ve deploy ortamı henüz seçilmedi. Aşağıdaki kurallar seçilecek aracın **karşılaması gereken şartlardır**; aracı kendin seçme, kullanıcıya sor.
+- Kimlik doğrulama, ödeme, görsel depolama, e-posta ve rate limit altyapısı henüz seçilmedi. Deploy ortamı DigitalOcean App Platform'dur. Aşağıdaki kurallar seçilecek aracın **karşılaması gereken şartlardır**; aracı kendin seçme, kullanıcıya sor.
 - Güvenlikle ilgili bir Next.js API'sine dokunmadan önce `node_modules/next/dist/docs/app/guides/` altındaki `data-security.md`, `authentication.md`, `authentication-with-cache-components.md` ve `content-security-policy.md` dosyalarını oku. Bu sürümde middleware'in adı `proxy.ts`.
 
 ## Güven sınırı
