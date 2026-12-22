@@ -99,6 +99,7 @@ src/
   components/
     store/          # vitrin bileşenleri
   lib/
+    add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü) ve ekleme kararı
     cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı ve log kayıtları
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
