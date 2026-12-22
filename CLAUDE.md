@@ -41,7 +41,7 @@ Bir iş, aşağıdaki "İş akışı" bölümündeki dört aşamadan geçmeden b
 
 Kod değiştiren her iş sırayla dört aşamadan geçer: **geliştirme → test → code review → belgeler**. Commit ve PR, dördü de tamamlandıktan sonra gelir.
 
-1. **Geliştirme.** Issue'dan gelen işte issue'nun model etiketindeki modelle yürütülür (bkz. [Issue'lar ve model etiketi](#issuelar-ve-model-etiketi)). Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)). Yeni sayfa, yeni bileşen ya da görünüm değişikliği içeren işte arayüz kısmını `ui-builder` ajanına yazdır (`.claude/agents/ui-builder.md`); servis, action ve doğrulama sende kalır.
+1. **Geliştirme.** Issue'dan gelen işte issue'nun model etiketindeki modelle yürütülür (bkz. [Issue'lar, model ve efor etiketi](#issuelar-model-ve-efor-etiketi)). Kodu bu dosyadaki ve `.claude/rules/security.md` içindeki kurallara göre yaz. Yalnızca işin kapsamını yap. Mantığı test edilebileceği yere koy (bkz. [Test](#test)). Yeni sayfa, yeni bileşen ya da görünüm değişikliği içeren işte arayüz kısmını `ui-builder` ajanına yazdır (`.claude/agents/ui-builder.md`); servis, action ve doğrulama sende kalır.
 2. **Test.** `test-writer` ajanını çalıştır (`.claude/agents/test-writer.md`). Ajan değişen davranışın birim testlerini yazar ve `pnpm lint`, `pnpm typecheck`, `pnpm test` komutlarını çalıştırır; yalnızca `*.test.ts` dosyalarına dokunur. Üçü de temiz geçene kadar düzelt. Bir sayfa ya da bileşen değiştiyse uygulamayı çalıştırıp ayrıca dene.
 3. **Code review.** `code-reviewer` ajanını çalıştır (`.claude/agents/code-reviewer.md`). Ajan salt okunurdur: bulur ve raporlar, düzeltmeyi kodu yazan yapar.
 4. **Belgeler.** Review bulguları kapandıktan sonra `docs-writer` ajanını çalıştır (`.claude/agents/docs-writer.md`). Ajan `README.md`, `.env.example` ve bu dosyanın betimleyici bölümlerini kodla eşitler; koda ve kurallara dokunmaz.
@@ -80,7 +80,7 @@ Belgeler aşamasının kuralları:
 - Ajan "değişiklik gerekmedi" diyebilir; bu geçerli bir sonuçtur.
 - Ajanın raporladığı kural çelişkilerini kendin çözme; kullanıcıya ilet.
 
-## Issue'lar ve model etiketi
+## Issue'lar, model ve efor etiketi
 
 Bir issue oluştururken ona işin zorluğuna göre tek bir model etiketi ver. `/solve-issue` geliştirme aşamasını bu etiketteki modelle yürütür.
 
@@ -90,10 +90,20 @@ Bir issue oluştururken ona işin zorluğuna göre tek bir model etiketi ver. `/
 | `model:opus` | Opus 5.5 | Birden çok katmana yayılan ama kuralları belli olan iş: yeni servis, yeni Server Action, yeni sayfa, model + servis + arayüz zinciri, cache ve tazeleme davranışı. |
 | `model:fable` | Fable 5.2 | Hatası pahalı ya da belirsizliği yüksek iş: eşzamanlılık, atomik güncelleme ve transaction; ödeme ve webhook; kimlik doğrulama ve yetki; sipariş ve stok tutarlılığı; mimari karar; geniş refactor. |
 
+Model etiketinin yanına tek bir efor etiketi ver. Efor, modelin iş üzerinde ne kadar düşüneceğini belirler; `/solve-issue` geliştirme aşamasını, GitHub'daki `active` koşusu ise bütün koşuyu bu eforla yürütür.
+
+| Etiket | Ne zaman |
+| --- | --- |
+| `effort:low` | Mekanik iş: metin, stil, yeniden adlandırma, tek satırlık düzeltme. |
+| `effort:medium` | Sıradan iş; etiket yoksa varsayılan. |
+| `effort:high` | Birkaç katmanın birlikte düşünülmesi gereken ya da sınır durumu çok olan iş. |
+| `effort:xhigh` | Hatası pahalı iş: eşzamanlılık, para, stok ve sipariş tutarlılığı, kimlik doğrulama, mimari karar. |
+
 - Para, stok, sipariş durumu, yetki ya da kişisel veriye dokunan iş en az `model:opus` alır.
 - İki etiket arasında kaldığında üsttekini seç ve issue'da kısaca nedenini yaz.
 - Issue metni bu depodaki başlıkları taşır: Sorun, Kapsam ya da Görevler, Kapsam dışı, Uyulacak kurallar, Karar bekleyenler ve Alınan kararlar, Kabul ölçütleri. Görev issue'ları `.github/ISSUE_TEMPLATE/task.yml`, hata bildirimleri `bug.yml` şablonuyla açılır.
 - **Görevler** listesi kapsamın kendisidir: her madde yapılır, listede olmayan iş yapılmaz.
+- Efor etiketi olmayan issue `medium` eforla çözülür.
 - Etiketi olmayan bir issue çözülürken modeli bu tabloya göre seç ve seçimini kullanıcıya söyle; issue'nun etiketini kendiliğinden değiştirme.
 
 ## Klasör yapısı

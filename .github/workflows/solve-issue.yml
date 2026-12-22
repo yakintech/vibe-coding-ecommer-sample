@@ -2,6 +2,8 @@ name: Solve issue with Claude
 
 # Adding the `active` label to an issue starts Claude on it in the background.
 # Only people with write access can add labels, so only they can start a run.
+# The run uses the model from the issue's `model:` label and the effort from
+# its `effort:` label (Opus 5.5 and medium when a label is missing).
 # When the run leaves an open pull request for the issue, the issue gets the
 # `ready to test` label; when it does not, the issue gets a comment saying so.
 
@@ -39,6 +41,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - uses: anthropics/claude-code-action@v1
+        env:
+          # From the issue's `effort:` label; `medium` without one. The variable also
+          # applies to subagents, which the --effort flag alone does not reach.
+          CLAUDE_CODE_EFFORT_LEVEL: ${{ contains(github.event.issue.labels.*.name, 'effort:xhigh') && 'xhigh' || contains(github.event.issue.labels.*.name, 'effort:high') && 'high' || contains(github.event.issue.labels.*.name, 'effort:low') && 'low' || 'medium' }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Only the issue number is passed in; Claude reads the issue itself.
@@ -57,6 +63,7 @@ jobs:
             - PR'ı merge etme, issue'yu kapatma, etiketleri değiştirme; `ready to test` etiketini PR açıldıktan sonra workflow kendisi ekler. `main` dalına doğrudan push etme. `.github/` ve `.claude/` altındaki dosyalara dokunma. Bağımlılık ekleme.
           claude_args: |
             --model ${{ contains(github.event.issue.labels.*.name, 'model:fable') && 'claude-fable-5-2' || contains(github.event.issue.labels.*.name, 'model:opus') && 'claude-opus-5-5' || contains(github.event.issue.labels.*.name, 'model:sonnet') && 'claude-sonnet-5-5' || 'claude-opus-5-5' }}
+            --effort ${{ contains(github.event.issue.labels.*.name, 'effort:xhigh') && 'xhigh' || contains(github.event.issue.labels.*.name, 'effort:high') && 'high' || contains(github.event.issue.labels.*.name, 'effort:low') && 'low' || 'medium' }}
             --allowedTools "Read,Glob,Grep,Edit,Write,Agent,Task,Bash(ls:*),Bash(git pull:*),Bash(git fetch:*),Bash(git show:*),Bash(git ls-files:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(pnpm lint),Bash(pnpm typecheck),Bash(pnpm test:*),Bash(pnpm build),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git switch:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git branch:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr list:*),Bash(gh pr create:*)"
             --disallowedTools "Edit(.github/**),Edit(.claude/**),Edit(.env*)"
 
