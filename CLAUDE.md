@@ -112,7 +112,7 @@ Model etiketinin yanına tek bir efor etiketi ver. Efor, modelin iş üzerinde n
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi) ve urun/[slug] (ürün detayı)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
     globals.css     # tasarım token'ları: anlam adlı renkler ve Tailwind tema eşlemesi
