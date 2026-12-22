@@ -38,6 +38,7 @@ body:
         - Kupon ve indirim
         - Üye sepeti (yalnızca misafir sepeti)
     validations:
+      required: false
   - type: textarea
     id: acceptance
     attributes:
@@ -47,6 +48,7 @@ body:
         - [ ] 
         - [ ] 
     validations:
+      required: false
   - type: textarea
     id: decisions
     attributes:
@@ -56,12 +58,14 @@ body:
         - Sayfa adresi /sepet
         - Adet 0 yapılırsa satır silinir
     validations:
+      required: false
   - type: textarea
     id: open-questions
     attributes:
       label: Karar bekleyenler
       description: Henüz karar vermediğin noktalar. Buraya bir şey yazarsan iş koda başlamadan önce durur ve sana sorar. Yoksa "yok" yaz.
     validations:
+      required: false
   - type: textarea
     id: rules
     attributes:
