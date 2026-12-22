@@ -20,9 +20,12 @@ export function addToCartMessage(reason: AddToCartFailure): string {
   return Object.hasOwn(MESSAGES, reason) ? MESSAGES[reason] : CART_ERROR_MESSAGE;
 }
 
+type ErrorSummary = { errorName: string; errorCode?: string | number };
+
 export type CartLogEntry =
   | { event: "cart.add.rejected"; reason: AddToCartFailure; sku?: string }
-  | { event: "cart.add.failed"; errorName: string; errorCode?: string | number };
+  | ({ event: "cart.add.failed" } & ErrorSummary)
+  | ({ event: "cart.count.failed" } & ErrorSummary);
 
 /** A refused add. `sku` is given only once it has passed validation. */
 export function rejectedAddLogEntry(reason: AddToCartFailure, sku?: string): CartLogEntry {
@@ -36,13 +39,24 @@ export function rejectedAddLogEntry(reason: AddToCartFailure, sku?: string): Car
  * can quote the guest cart id (duplicate key) or the connection string.
  */
 export function failedAddLogEntry(error: unknown): CartLogEntry {
-  const entry: CartLogEntry = {
-    event: "cart.add.failed",
+  return { event: "cart.add.failed", ...summarizeError(error) };
+}
+
+/**
+ * Reading the cart count for the header threw. Same rule as a failed add:
+ * only the error's name and code, never its message or the guest cart id.
+ */
+export function failedCountLogEntry(error: unknown): CartLogEntry {
+  return { event: "cart.count.failed", ...summarizeError(error) };
+}
+
+function summarizeError(error: unknown): ErrorSummary {
+  const summary: ErrorSummary = {
     errorName: error instanceof Error ? error.name : "UnknownError",
   };
   if (typeof error === "object" && error !== null && "code" in error) {
     const { code } = error;
-    if (typeof code === "string" || typeof code === "number") entry.errorCode = code;
+    if (typeof code === "string" || typeof code === "number") summary.errorCode = code;
   }
-  return entry;
+  return summary;
 }

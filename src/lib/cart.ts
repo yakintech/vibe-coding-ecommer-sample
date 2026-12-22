@@ -58,3 +58,21 @@ export function planAddToCart(
 export function countCartItems(lines: readonly CartLine[]): number {
   return lines.reduce((sum, line) => sum + line.quantity, 0);
 }
+
+/** A stored cart as read for its count: only the quantities are fetched. */
+export type CartQuantities = { items?: readonly { quantity?: unknown }[] | null };
+
+/**
+ * Total units in a cart read from the database; `0` when there is no cart.
+ * A quantity that is not a positive whole number counts as nothing, so a bad
+ * document cannot show a negative or fractional total.
+ */
+export function cartItemCount(cart: CartQuantities | null | undefined): number {
+  if (!cart?.items) return 0;
+  return cart.items.reduce((sum, item) => {
+    const { quantity } = item;
+    return typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0
+      ? sum + quantity
+      : sum;
+  }, 0);
+}

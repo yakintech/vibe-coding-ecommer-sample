@@ -85,8 +85,9 @@ src/
     store/          # vitrin bileşenleri
   lib/
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
-    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü) ve ekleme kararı
-    cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı ve log kayıtları
+    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
+    cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı; ekleme ve adet okuma hatalarının log kayıtları
+    cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     money.ts        # formatPrice (kuruş -> "₺199,90")
@@ -96,7 +97,7 @@ src/
     db/
       connect.ts    # connectDB
       models/       # product, user, cart, order
-    services/       # iş mantığı; şu an product ve cart (yalnızca sepete ekleme)
+    services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepetine ekleme ve toplam adet okuma)
     validators/     # Zod şemaları; şu an product ve cart
 ```
 
