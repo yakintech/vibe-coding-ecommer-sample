@@ -5,9 +5,11 @@ import type { AddToCartActionResult, AddToCartFormState } from "@/lib/add-to-car
 import {
   addToCartMessage,
   CART_ERROR_MESSAGE,
+  CART_RATE_LIMITED_MESSAGE,
   failedAddLogEntry,
   rejectedAddLogEntry,
 } from "@/lib/cart-feedback";
+import { checkAddToCartRateLimit } from "@/lib/cart-rate-limit";
 import { createGuestId, readGuestId, writeGuestId } from "@/lib/cart-session";
 import { addToCart } from "@/lib/services/cart";
 import { addToCartFormInput, addToCartInputSchema } from "@/lib/validators/cart";
@@ -17,12 +19,26 @@ import { addToCartFormInput, addToCartInputSchema } from "@/lib/validators/cart"
  * nothing else: the cart id comes from the cookie, price and stock from the
  * database. The cookie is first written here, on a successful add, so a
  * visitor who only browses gets neither a cookie nor a cart.
+ *
+ * Limited to 30 adds per client IP per minute. A refused add, or one whose
+ * limit could not be checked, changes neither the cart nor the cookie.
  */
 export async function addToCartAction(input: unknown): Promise<AddToCartActionResult> {
   const parsed = addToCartInputSchema.safeParse(input);
   if (!parsed.success) {
     console.warn(JSON.stringify(rejectedAddLogEntry("invalid-input")));
     return { ok: false, message: addToCartMessage("invalid-input") };
+  }
+
+  // After validation, so malformed requests are refused without a database
+  // write; before the cart and the cookie are touched, so a refused request
+  // changes neither.
+  const rateLimit = await checkAddToCartRateLimit();
+  if (rateLimit !== "allowed") {
+    return {
+      ok: false,
+      message: rateLimit === "limited" ? CART_RATE_LIMITED_MESSAGE : CART_ERROR_MESSAGE,
+    };
   }
 
   try {
