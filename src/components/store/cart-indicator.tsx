@@ -1,5 +1,8 @@
+import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
 import { failedCountLogEntry } from "@/lib/cart-feedback";
 import { CART_INDICATOR_TEXT, describeCartIndicator } from "@/lib/cart-indicator";
+import { CART_PATH } from "@/lib/cart-page";
 import { readGuestId } from "@/lib/cart-session";
 import { getCartItemCount } from "@/lib/services/cart";
 
@@ -34,7 +37,7 @@ export function CartIndicatorFallback() {
 function CartIndicatorView({ count }: { count: number | null }) {
   const { badge, label } = describeCartIndicator(count);
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <Link href={CART_PATH} className={buttonClass({ variant: "ghost" })}>
       <span className="sr-only">{label}</span>
       <svg
         aria-hidden
@@ -53,11 +56,11 @@ function CartIndicatorView({ count }: { count: number | null }) {
       {badge !== null && (
         <span
           aria-hidden
-          className="min-w-6 rounded-full bg-zinc-900 px-1.5 py-0.5 text-center text-xs font-medium text-white tabular-nums"
+          className="min-w-6 rounded-full bg-primary px-1.5 py-0.5 text-center text-xs font-medium text-on-primary tabular-nums"
         >
           {badge}
         </span>
       )}
-    </div>
+    </Link>
   );
 }

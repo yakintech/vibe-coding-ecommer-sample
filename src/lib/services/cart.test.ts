@@ -1,20 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { connectDB, productFindOne, cartFindOne, cartFindOneAndUpdate } = vi.hoisted(() => ({
+const { connectDB, productFindOne, productFind, cartFindOne, cartFindOneAndUpdate } = vi.hoisted(() => ({
   connectDB: vi.fn(),
   productFindOne: vi.fn(),
+  productFind: vi.fn(),
   cartFindOne: vi.fn(),
   cartFindOneAndUpdate: vi.fn(),
 }));
 
 vi.mock("@/lib/db/connect", () => ({ connectDB }));
-vi.mock("@/lib/db/models/product", () => ({ ProductModel: { findOne: productFindOne } }));
+vi.mock("@/lib/db/models/product", () => ({
+  ProductModel: { findOne: productFindOne, find: productFind },
+}));
 vi.mock("@/lib/db/models/cart", () => ({
   CartModel: { findOne: cartFindOne, findOneAndUpdate: cartFindOneAndUpdate },
 }));
 
 import { MAX_CART_LINES } from "@/lib/cart";
-import { addToCart, getCartItemCount } from "./cart";
+import { addToCart, getCartItemCount, getCartView } from "./cart";
 
 const guest = { guestId: "3f0c2a4e-9b1d-4c7a-8e2f-5a6b7c8d9e0f" };
 const productId = { toString: () => "65f000000000000000000001" };
@@ -415,3 +418,242 @@ describe("getCartItemCount", () => {
     expect(cartFindOne).not.toHaveBeenCalled();
   });
 });
+
+describe("getCartView", () => {
+  const TSHIRT_ID = "65f000000000000000000001";
+  const SOCKS_ID = "65f000000000000000000002";
+  const oid = (id: string) => ({ toString: () => id });
+
+  function storedTshirt(overrides: Record<string, unknown> = {}) {
+    return {
+      _id: oid(TSHIRT_ID),
+      name: "Basic Tişört",
+      slug: "basic-tisort",
+      images: ["/img/basic-1.jpg"],
+      basePrice: 19990,
+      isActive: true,
+      variants: [
+        { sku: "TS-BASIC-SIYAH-M", color: "Siyah", size: "M", stock: 10 },
+        { sku: "TS-BASIC-BEYAZ-L", color: "Beyaz", size: "L", stock: 10, price: 24990 },
+      ],
+      ...overrides,
+    };
+  }
+
+  function storedSocks(overrides: Record<string, unknown> = {}) {
+    return {
+      _id: oid(SOCKS_ID),
+      name: "Çizgili Çorap",
+      slug: "cizgili-corap",
+      images: ["/img/corap.jpg"],
+      basePrice: 4990,
+      isActive: true,
+      variants: [{ sku: "SK-CIZGILI-36-40", color: "Lacivert", size: "36-40", stock: 0 }],
+      ...overrides,
+    };
+  }
+
+  function expectNoWrite() {
+    expect(cartFindOneAndUpdate).not.toHaveBeenCalled();
+  }
+
+  function productQueryIds(): string[] {
+    const filter = productFind.mock.calls[0][0] as { _id: { $in: unknown[] } };
+    return filter._id.$in.map((id) => String(id));
+  }
+
+  it("prices two variants of one product as two lines with the right subtotal", async () => {
+    cartFindOne.mockReturnValue(
+      query({
+        items: [
+          { productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 2 },
+          { productId: oid(TSHIRT_ID), sku: "TS-BASIC-BEYAZ-L", quantity: 1 },
+        ],
+      }),
+    );
+    productFind.mockReturnValue(query([storedTshirt()]));
+
+    const view = await getCartView(guest);
+
+    expect(view.lines.map((line) => [line.sku, line.status, line.unitPrice, line.lineTotal])).toEqual([
+      ["TS-BASIC-SIYAH-M", "available", 19990, 39980],
+      ["TS-BASIC-BEYAZ-L", "available", 24990, 24990],
+    ]);
+    expect(view.subtotal).toBe(64970);
+    expect(view.itemCount).toBe(3);
+    expect(view.hasIssues).toBe(false);
+    expectNoWrite();
+  });
+
+  it("filters the cart by the guest id and reads lean documents", async () => {
+    const cartQuery = spiedCartQuery({
+      items: [{ productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 1 }],
+    });
+    cartFindOne.mockReturnValue(cartQuery.chain);
+    const productQuery = spiedCartQuery([storedTshirt()]);
+    productFind.mockReturnValue(productQuery.chain);
+
+    await getCartView(guest);
+
+    expect(connectDB).toHaveBeenCalledOnce();
+    expect(cartFindOne).toHaveBeenCalledOnce();
+    expect(cartFindOne).toHaveBeenCalledWith({ guestId: guest.guestId });
+    expect(cartQuery.lean).toHaveBeenCalledOnce();
+    expect(productQuery.lean).toHaveBeenCalledOnce();
+  });
+
+  it("asks for each product in the cart once, inactive ones included", async () => {
+    cartFindOne.mockReturnValue(
+      query({
+        items: [
+          { productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 1 },
+          { productId: oid(SOCKS_ID), sku: "SK-CIZGILI-36-40", quantity: 1 },
+          { productId: oid(TSHIRT_ID), sku: "TS-BASIC-BEYAZ-L", quantity: 1 },
+        ],
+      }),
+    );
+    productFind.mockReturnValue(query([storedTshirt(), storedSocks()]));
+
+    await getCartView(guest);
+
+    expect(productFind).toHaveBeenCalledOnce();
+    const filter = productFind.mock.calls[0][0] as Record<string, unknown>;
+    // Only the id list: an `isActive` condition would hide lines instead of marking them.
+    expect(Object.keys(filter)).toEqual(["_id"]);
+    expect(Object.keys(filter._id as object)).toEqual(["$in"]);
+    expect(productQueryIds()).toEqual([TSHIRT_ID, SOCKS_ID]);
+  });
+
+  it("shows a line of an inactive product as unavailable instead of dropping it", async () => {
+    cartFindOne.mockReturnValue(
+      query({
+        items: [
+          { productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 1 },
+          { productId: oid(SOCKS_ID), sku: "SK-CIZGILI-36-40", quantity: 2 },
+        ],
+      }),
+    );
+    productFind.mockReturnValue(query([storedTshirt({ isActive: false }), storedSocks()]));
+
+    const view = await getCartView(guest);
+
+    expect(view.lines.map((line) => line.status)).toEqual(["unavailable", "out-of-stock"]);
+    expect(view.lines[0]).toMatchObject({ unitPrice: null, lineTotal: null, slug: null });
+    expect(view.lines[1]).toMatchObject({ unitPrice: 4990, lineTotal: null });
+    expect(view.subtotal).toBe(0);
+    expect(view.itemCount).toBe(3);
+    expect(view.hasIssues).toBe(true);
+  });
+
+  it("shows a line whose product was deleted as unavailable", async () => {
+    cartFindOne.mockReturnValue(
+      query({ items: [{ productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 1 }] }),
+    );
+    productFind.mockReturnValue(query([]));
+
+    const view = await getCartView(guest);
+
+    expect(view.lines).toHaveLength(1);
+    expect(view.lines[0]).toMatchObject({ status: "unavailable", name: null, unitPrice: null });
+    expect(view.subtotal).toBe(0);
+    expectNoWrite();
+  });
+
+  it("returns a plain view with no stock, product id or cart document fields", async () => {
+    cartFindOne.mockReturnValue(
+      query({
+        _id: "cart-id",
+        guestId: guest.guestId,
+        items: [{ productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 1 }],
+      }),
+    );
+    productFind.mockReturnValue(query([storedTshirt()]));
+
+    const view = await getCartView(guest);
+
+    expect(structuredClone(view)).toStrictEqual(view);
+    expect(Object.keys(view).sort()).toEqual(["hasIssues", "itemCount", "lines", "subtotal"]);
+    const serialized = JSON.stringify(view);
+    expect(serialized).not.toMatch(/"stock"\s*:/);
+    expect(serialized).not.toContain(TSHIRT_ID);
+    expect(serialized).not.toContain(guest.guestId);
+    expect(serialized).not.toContain("cart-id");
+  });
+
+  it.each([
+    ["no cart", null],
+    ["a cart without items", { items: [] }],
+    ["a cart document missing its items", {}],
+  ])("is an empty cart for %s, without a product query or a write", async (_label, cart) => {
+    cartFindOne.mockReturnValue(query(cart));
+
+    expect(await getCartView(guest)).toStrictEqual({
+      lines: [],
+      subtotal: 0,
+      itemCount: 0,
+      hasIssues: false,
+    });
+    expect(productFind).not.toHaveBeenCalled();
+    expectNoWrite();
+  });
+
+  it.each([
+    ["an operator object", { $ne: null }],
+    ["a regex operator", { $regex: ".*" }],
+    ["an empty string", ""],
+    ["a too short id", "abc"],
+    ["an id with characters we never issue", "3f0c2a4e 9b1d/4c7a.8e2f"],
+    ["a number", 42],
+    ["undefined", undefined],
+  ])("treats %s as no cart without touching the database", async (_label, guestId) => {
+    expect(await getCartView({ guestId: guestId as unknown as string })).toStrictEqual({
+      lines: [],
+      subtotal: 0,
+      itemCount: 0,
+      hasIssues: false,
+    });
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(cartFindOne).not.toHaveBeenCalled();
+    expect(productFind).not.toHaveBeenCalled();
+    expectNoWrite();
+  });
+
+  it("does not handle member carts yet and fails closed", async () => {
+    await expect(getCartView({ userId: "65f000000000000000000002" })).rejects.toThrow();
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(cartFindOne).not.toHaveBeenCalled();
+    expect(productFind).not.toHaveBeenCalled();
+  });
+
+  it("passes a cart read error on instead of reporting an empty cart", async () => {
+    cartFindOne.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(getCartView(guest)).rejects.toThrow("connection lost");
+    expect(productFind).not.toHaveBeenCalled();
+    expectNoWrite();
+  });
+
+  it("passes a product read error on instead of reporting the lines as unavailable", async () => {
+    cartFindOne.mockReturnValue(
+      query({ items: [{ productId: oid(TSHIRT_ID), sku: "TS-BASIC-SIYAH-M", quantity: 1 }] }),
+    );
+    productFind.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(getCartView(guest)).rejects.toThrow("connection lost");
+    expectNoWrite();
+  });
+
+  it("passes a connection error on without querying", async () => {
+    connectDB.mockRejectedValue(new Error("server selection timed out"));
+
+    await expect(getCartView(guest)).rejects.toThrow();
+    expect(cartFindOne).not.toHaveBeenCalled();
+  });
+});
+
+/** `.select().lean()` stand-in that records whether `.lean()` was used. */
+function spiedCartQuery(outcome: unknown) {
+  const lean = vi.fn(() => Promise.resolve(outcome));
+  const chain = { select: () => chain, lean };
+  return { chain, lean };
+}
