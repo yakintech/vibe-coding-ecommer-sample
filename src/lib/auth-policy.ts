@@ -33,6 +33,17 @@ export function newUserFields(): NewUserFields {
   return { role: DEFAULT_USER_ROLE, twoFactorEnabled: true };
 }
 
+/**
+ * The `image` written for a new user: the one sent with sign-up, or `null`.
+ * Without this the library leaves the field undefined when none was sent,
+ * while its made-up user for a taken address (`syntheticSignUpUser`) has
+ * `null`; once the answer is serialized, a missing key and `null` tell the
+ * two apart.
+ */
+export function newUserImage(image: string | null | undefined): string | null {
+  return image ?? null;
+}
+
 export type SyntheticUserSource = {
   /** What the library puts in every user: name, email, emailVerified, image, createdAt, updatedAt. */
   coreFields: Record<string, unknown>;

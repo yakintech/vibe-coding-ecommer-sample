@@ -6,8 +6,10 @@ import {
   SECOND_FACTOR_PATH,
   needsSecondFactorRecord,
   newUserFields,
+  newUserImage,
   secondFactorRecordFields,
   sessionCreationFields,
+  syntheticSignUpUser,
 } from "./auth-policy";
 
 describe("newUserFields", () => {
@@ -23,6 +25,53 @@ describe("newUserFields", () => {
       role: "customer",
       twoFactorEnabled: true,
     });
+  });
+});
+
+describe("newUserImage", () => {
+  it.each([
+    ["no image sent", undefined, null],
+    ["an explicit null", null, null],
+    ["an https image", "https://cdn.example.com/a.png", "https://cdn.example.com/a.png"],
+    ["an empty string", "", ""],
+  ])("writes the expected image for %s", (_label, image, expected) => {
+    expect(newUserImage(image)).toBe(expected);
+  });
+});
+
+describe("syntheticSignUpUser", () => {
+  const ID = "64b7f0c2a1d2e3f4a5b6c7d8";
+  const createdAt = new Date("2026-12-23T10:00:00.000Z");
+  const coreFields = {
+    name: "Şükrü Çağlayan",
+    email: "sukru@example.com",
+    emailVerified: false,
+    image: null,
+    createdAt,
+    updatedAt: createdAt,
+  };
+
+  it("carries the core fields, the customer role, the second step on and the given id", () => {
+    const user = syntheticSignUpUser({ coreFields, additionalFields: { role: "customer" } }, ID);
+    expect(user).toStrictEqual({ ...coreFields, role: "customer", twoFactorEnabled: true, id: ID });
+  });
+
+  it.each([
+    ["admin role", { role: "admin" }],
+    ["second step off", { twoFactorEnabled: false }],
+    ["admin role and second step off", { role: "admin", twoFactorEnabled: false }],
+  ])("keeps customer and the second step on when the input asks for %s", (_label, additionalFields) => {
+    const user = syntheticSignUpUser({ coreFields, additionalFields }, ID);
+    expect(user).toMatchObject({ role: "customer", twoFactorEnabled: true, id: ID });
+  });
+
+  it("uses the id it is given, not one from the input fields", () => {
+    const libraryId = "a".repeat(32);
+    const user = syntheticSignUpUser(
+      { coreFields: { ...coreFields, id: libraryId }, additionalFields: { id: libraryId } },
+      ID,
+    );
+    expect(user.id).toBe(ID);
   });
 });
 

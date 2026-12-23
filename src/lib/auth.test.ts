@@ -100,9 +100,109 @@ describe("new users", () => {
     expect(written).toMatchObject({ email: "ali@example.com", name: "Ali", role: "customer", twoFactorEnabled: true });
   });
 
+  it.each([
+    ["no image was sent", { email: "ali@example.com", name: "Ali" }],
+    ["the image is undefined", { email: "ali@example.com", name: "Ali", image: undefined }],
+    ["the image is null", { email: "ali@example.com", name: "Ali", image: null }],
+  ])("writes image null when %s", async (_label, data) => {
+    const written = await writtenWith(userCreateHook(await loadOptions()), data);
+    expect(written).toHaveProperty("image", null);
+    expect(written).toMatchObject({ role: "customer", twoFactorEnabled: true });
+  });
+
+  it("keeps the image sent with sign-up", async () => {
+    const data = { email: "ali@example.com", name: "Ali", image: "https://cdn.example.com/ali.png" };
+    const written = await writtenWith(userCreateHook(await loadOptions()), data);
+    expect(written).toStrictEqual({ ...data, role: "customer", twoFactorEnabled: true });
+  });
+
   it("does not take a role from sign-up input", async () => {
     const options = await loadOptions();
     expect(options.user?.additionalFields?.role).toMatchObject({ input: false, defaultValue: "customer" });
+  });
+});
+
+describe("sign-up with a taken address", () => {
+  type SyntheticUserParams = {
+    coreFields: Record<string, unknown>;
+    additionalFields: Record<string, unknown>;
+    id: string;
+  };
+  type SyntheticUserFactory = (params: SyntheticUserParams) => Record<string, unknown>;
+
+  const LIBRARY_ID = "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z";
+  const now = new Date("2026-12-23T10:00:00.000Z");
+  const coreFields = {
+    name: "Işıl Güneş",
+    email: "isil@example.com",
+    emailVerified: false,
+    image: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  async function syntheticUserFactory(): Promise<SyntheticUserFactory> {
+    const options = await loadOptions();
+    const factory = options.emailAndPassword?.customSyntheticUser;
+    expect(factory).toBeTypeOf("function");
+    return factory as unknown as SyntheticUserFactory;
+  }
+
+  it("keeps sign-up from opening a session so a taken address gets the made-up answer", async () => {
+    const options = await loadOptions();
+    expect(options.emailAndPassword?.autoSignIn).toBe(false);
+  });
+
+  it("answers with an ObjectId-shaped id instead of the library's 32-character id", async () => {
+    const make = await syntheticUserFactory();
+    expect(LIBRARY_ID).toHaveLength(32);
+
+    const user = make({ coreFields, additionalFields: { role: "customer" }, id: LIBRARY_ID });
+
+    expect(user.id).toBeTypeOf("string");
+    expect(user.id).toMatch(/^[0-9a-f]{24}$/);
+    expect(user.id).not.toBe(LIBRARY_ID);
+  });
+
+  it("gives every made-up user a different id", async () => {
+    const make = await syntheticUserFactory();
+    const ids = new Set(
+      Array.from({ length: 5 }, () => make({ coreFields, additionalFields: {}, id: LIBRARY_ID }).id),
+    );
+    expect(ids.size).toBe(5);
+  });
+
+  it("carries the core fields, the customer role and the second step on, like a new user", async () => {
+    const make = await syntheticUserFactory();
+    const user = make({ coreFields, additionalFields: { role: "customer" }, id: LIBRARY_ID });
+    expect(user).toStrictEqual({
+      ...coreFields,
+      role: "customer",
+      twoFactorEnabled: true,
+      id: expect.stringMatching(/^[0-9a-f]{24}$/),
+    });
+  });
+
+  it.each([
+    ["an admin role", { role: "admin" }],
+    ["the second step off", { twoFactorEnabled: false }],
+    ["an admin role and the second step off", { role: "admin", twoFactorEnabled: false }],
+  ])("still answers customer and second step on when the input carries %s", async (_label, additionalFields) => {
+    const make = await syntheticUserFactory();
+    const user = make({ coreFields, additionalFields, id: LIBRARY_ID });
+    expect(user).toMatchObject({ ...coreFields, role: "customer", twoFactorEnabled: true });
+  });
+
+  it("matches the shape of a real new user written without an image", async () => {
+    const options = await loadOptions();
+    const make = options.emailAndPassword?.customSyntheticUser as unknown as SyntheticUserFactory;
+    const signUp = { name: coreFields.name, email: coreFields.email, emailVerified: false, createdAt: now, updatedAt: now };
+
+    const real = { ...(await writtenWith(userCreateHook(options), signUp)), id: "64b7f0c2a1d2e3f4a5b6c7d8" };
+    const synthetic = make({ coreFields, additionalFields: { role: "customer" }, id: LIBRARY_ID });
+
+    expect(Object.keys(synthetic).sort()).toStrictEqual(Object.keys(real).sort());
+    expect({ ...synthetic, id: real.id }).toStrictEqual(real);
   });
 });
 

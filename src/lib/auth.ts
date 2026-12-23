@@ -16,6 +16,7 @@ import {
   SECOND_FACTOR_MODEL,
   needsSecondFactorRecord,
   newUserFields,
+  newUserImage,
   secondFactorRecordFields,
   sessionCreationFields,
   syntheticSignUpUser,
@@ -149,7 +150,7 @@ function createAuth({ env, db, client, isProduction }: AuthDeps) {
     databaseHooks: {
       user: {
         create: {
-          before: async () => ({ data: newUserFields() }),
+          before: async (user) => ({ data: { ...newUserFields(), image: newUserImage(user.image) } }),
         },
       },
       account: {
