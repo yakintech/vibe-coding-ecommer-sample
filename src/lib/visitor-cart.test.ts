@@ -16,7 +16,15 @@ import type { CartView } from "@/lib/cart-view";
 import { readVisitorCart } from "./visitor-cart";
 
 const GUEST_ID = "3f0c2a4e-9b1d-4c7a-8e2f-5a6b7c8d9e0f";
-const EMPTY: CartView = { lines: [], subtotal: 0, itemCount: 0, hasIssues: false };
+const EMPTY: CartView = {
+  lines: [],
+  subtotal: 0,
+  shipping: 0,
+  total: 0,
+  freeShippingRemaining: null,
+  itemCount: 0,
+  hasIssues: false,
+};
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 
@@ -41,7 +49,14 @@ describe("readVisitorCart", () => {
   });
 
   it("reads the cart of the guest id from the cookie only", async () => {
-    const view: CartView = { ...EMPTY, itemCount: 1, subtotal: 19990 };
+    const view: CartView = {
+      ...EMPTY,
+      itemCount: 1,
+      subtotal: 19990,
+      shipping: 4990,
+      total: 24980,
+      freeShippingRemaining: 55010,
+    };
     readGuestId.mockResolvedValue(GUEST_ID);
     getCartView.mockResolvedValue(view);
 
