@@ -128,8 +128,8 @@ Yazmadığın bulgular olduğu gibi kalır; görmezden gelmek için bir şey yap
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; adet değiştirme yok) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
-      actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; satır adedini değiştirme ve satırı kaldırma) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
+      actions/      # vitrin Server Action'ları; şu an cart (misafir sepetine ekleme, satır adedini değiştirme, satırı kaldırma)
       error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
     global-error.tsx  # kök layout çökerse devreye giren hata sayfası; kendi html/body'sini taşır
@@ -141,10 +141,10 @@ src/
     ui/             # UI seti: alan bilgisi taşımayan yapı taşları (buton, form alanı, rozet, ikon vb.)
   lib/
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
-    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
-    cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı; ekleme, adet okuma ve sepet okuma hatalarının log kayıtları
+    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme ve adet değiştirme kararı, toplam adet; sepet satırı action'larının sonuç tipi
+    cart-feedback.ts  # sepete ekleme, adet değiştirme ve satır kaldırma reddinin Türkçe mesajları; bu işlemlerin, adet okuma ve sepet okuma hatalarının log kayıtları
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
-    cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu; CART_PATH
+    cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu; satır kontrolleri: adedi değişebilir mi, adet seçenekleri, etiketler, sonuç mesajı; CART_PATH
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
     cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı, ara toplam
     catalog.ts      # kategoriler ve kategoriye göre bedenler
@@ -163,7 +163,7 @@ src/
     db/
       connect.ts    # connectDB
       models/       # product, user, cart, order
-    services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepetine ekleme, toplam adet ve satırlarıyla sepet okuma)
+    services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepeti: ekleme, satır adedini değiştirme, satırı kaldırma, toplam adet ve satırlarıyla sepet okuma)
     validators/     # Zod şemaları; şu an product ve cart
 ```
 

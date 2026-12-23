@@ -16,8 +16,14 @@ vi.mock("@/lib/db/models/cart", () => ({
   CartModel: { findOne: cartFindOne, findOneAndUpdate: cartFindOneAndUpdate },
 }));
 
-import { MAX_CART_LINES } from "@/lib/cart";
-import { addToCart, getCartItemCount, getCartView } from "./cart";
+import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE } from "@/lib/cart";
+import {
+  addToCart,
+  getCartItemCount,
+  getCartView,
+  removeCartLine,
+  setCartLineQuantity,
+} from "./cart";
 
 const guest = { guestId: "3f0c2a4e-9b1d-4c7a-8e2f-5a6b7c8d9e0f" };
 const productId = { toString: () => "65f000000000000000000001" };
@@ -657,3 +663,468 @@ function spiedCartQuery(outcome: unknown) {
   const chain = { select: () => chain, lean };
   return { chain, lean };
 }
+
+const HOSTILE_GUEST_IDS = [
+  ["an operator object", { $ne: null }],
+  ["a regex operator", { $regex: ".*" }],
+  ["an empty string", ""],
+  ["a too short id", "abc"],
+  ["an id with characters we never issue", "3f0c2a4e 9b1d/4c7a.8e2f"],
+  ["a number", 42],
+  ["undefined", undefined],
+] as const;
+
+const OTHER_GUEST_ID = "99999999-aaaa-4bbb-8ccc-dddddddddddd";
+
+/** The owner's cart holds a line for the SKU asked about. */
+function ownLineFound() {
+  cartFindOne.mockReturnValue(query({ _id: "cart-id" }));
+}
+
+/** The filter of the ownership lookup: the owner's cart, narrowed to the SKU. */
+function expectOwnershipLookup(sku: string) {
+  expect(cartFindOne).toHaveBeenCalledOnce();
+  expect(cartFindOne).toHaveBeenCalledWith({ guestId: guest.guestId, "items.sku": sku });
+}
+
+describe("setCartLineQuantity input", () => {
+  it.each([
+    ["a zero quantity", { sku: SKU, quantity: 0 }],
+    ["a negative quantity", { sku: SKU, quantity: -1 }],
+    ["a fractional quantity", { sku: SKU, quantity: 1.5 }],
+    ["a quantity one above the per-line limit", { sku: SKU, quantity: MAX_QUANTITY_PER_LINE + 1 }],
+    ["a quantity sent as text", { sku: SKU, quantity: "2" }],
+    ["a missing quantity", { sku: SKU }],
+    ["an operator object as SKU", { sku: { $ne: null }, quantity: 1 }],
+    ["an operator object as quantity", { sku: SKU, quantity: { $gt: 0 } }],
+    ["a missing SKU", { quantity: 1 }],
+    ["no input at all", undefined],
+  ])("rejects %s without touching the database", async (_label, input) => {
+    expect(await setCartLineQuantity(guest, input)).toStrictEqual({
+      ok: false,
+      reason: "invalid-input",
+    });
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(cartFindOne).not.toHaveBeenCalled();
+    expect(productFindOne).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+
+  it.each(HOSTILE_GUEST_IDS)(
+    "treats a guest id that is %s as not in the cart, without touching the database",
+    async (_label, guestId) => {
+      expect(
+        await setCartLineQuantity({ guestId: guestId as unknown as string }, { sku: SKU, quantity: 1 }),
+      ).toStrictEqual({ ok: false, reason: "not-in-cart" });
+      expect(connectDB).not.toHaveBeenCalled();
+      expect(cartFindOne).not.toHaveBeenCalled();
+      expect(productFindOne).not.toHaveBeenCalled();
+      expectNoCartWrite();
+    },
+  );
+
+  it("does not handle member carts yet and fails closed", async () => {
+    await expect(
+      setCartLineQuantity({ userId: "65f000000000000000000002" }, { sku: SKU, quantity: 1 }),
+    ).rejects.toThrow();
+    expect(connectDB).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+});
+
+describe("setCartLineQuantity ownership check", () => {
+  it("looks the line up in the owner's cart by guest id and trimmed SKU before the catalog", async () => {
+    ownLineFound();
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: SKU, quantity: 2 }] }));
+
+    await setCartLineQuantity(guest, { sku: ` ${SKU} `, quantity: 2 });
+
+    expectOwnershipLookup(SKU);
+    expect(cartFindOne.mock.invocationCallOrder[0]).toBeLessThan(
+      productFindOne.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("answers not in cart when the owner has no cart or no line for the SKU, without looking at the catalog or writing", async () => {
+    cartFindOne.mockReturnValue(query(null));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).toStrictEqual({
+      ok: false,
+      reason: "not-in-cart",
+    });
+    expectOwnershipLookup(SKU);
+    expect(productFindOne).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+
+  it.each([
+    ["an unknown or inactive product", null],
+    ["a variant with no stock", productWithStock(0)],
+    ["a variant with less stock than asked", productWithStock(1)],
+  ])(
+    "does not reveal %s for a SKU outside the owner's cart: the answer is not in cart",
+    async (_label, product) => {
+      cartFindOne.mockReturnValue(query(null));
+      productFindOne.mockReturnValue(query(product));
+
+      expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 2 })).toStrictEqual({
+        ok: false,
+        reason: "not-in-cart",
+      });
+      expect(productFindOne).not.toHaveBeenCalled();
+      expectNoCartWrite();
+    },
+  );
+
+  it("checks a socks line in the owner's cart by its numbered size SKU", async () => {
+    const socks = "CR-SPOR-BEYAZ-36-40";
+    cartFindOne.mockReturnValue(query(null));
+
+    expect(await setCartLineQuantity(guest, { sku: socks, quantity: 1 })).toStrictEqual({
+      ok: false,
+      reason: "not-in-cart",
+    });
+    expectOwnershipLookup(socks);
+    expect(productFindOne).not.toHaveBeenCalled();
+  });
+
+  it("filters the lookup by the owner's guest id, never one from the input", async () => {
+    cartFindOne.mockReturnValue(query(null));
+
+    await setCartLineQuantity(guest, { sku: SKU, quantity: 1, guestId: OTHER_GUEST_ID });
+
+    expectOwnershipLookup(SKU);
+    expect(JSON.stringify(cartFindOne.mock.calls)).not.toContain(OTHER_GUEST_ID);
+  });
+
+  it("passes an ownership lookup error on without looking at the catalog or writing", async () => {
+    cartFindOne.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).rejects.toThrow(
+      "connection lost",
+    );
+    expect(productFindOne).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+});
+
+describe("setCartLineQuantity product lookup", () => {
+  beforeEach(ownLineFound);
+
+  it("looks the variant up by the trimmed SKU among active products only", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: SKU, quantity: 2 }] }));
+
+    await setCartLineQuantity(guest, { sku: ` ${SKU} `, quantity: 2 });
+
+    expect(connectDB).toHaveBeenCalledOnce();
+    expect(productFindOne).toHaveBeenCalledOnce();
+    expect(productFindOne).toHaveBeenCalledWith({ "variants.sku": SKU, isActive: true });
+  });
+
+  it("refuses a SKU of an inactive, deleted or unknown product and writes nothing", async () => {
+    productFindOne.mockReturnValue(query(null));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).toStrictEqual({
+      ok: false,
+      reason: "not-found",
+    });
+    expectNoCartWrite();
+  });
+
+  it("refuses when the matched product does not hold that exact SKU", async () => {
+    productFindOne.mockReturnValue(query({ variants: [{ sku: "OTHER", stock: 5 }] }));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).toStrictEqual({
+      ok: false,
+      reason: "not-found",
+    });
+    expectNoCartWrite();
+  });
+
+  it("refuses a variant with no stock and writes nothing", async () => {
+    productFindOne.mockReturnValue(query(productWithStock(0)));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).toStrictEqual({
+      ok: false,
+      reason: "out-of-stock",
+    });
+    expectNoCartWrite();
+  });
+
+  it("refuses a quantity one above the stock and writes nothing", async () => {
+    productFindOne.mockReturnValue(query(productWithStock(3)));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 4 })).toStrictEqual({
+      ok: false,
+      reason: "insufficient-stock",
+    });
+    expectNoCartWrite();
+  });
+
+  it("passes a product read error on instead of reporting success, and writes nothing", async () => {
+    productFindOne.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).rejects.toThrow(
+      "connection lost",
+    );
+    expectNoCartWrite();
+  });
+
+  it("passes a connection error on without querying", async () => {
+    connectDB.mockRejectedValue(new Error("server selection timed out"));
+
+    await expect(setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).rejects.toThrow();
+    expect(cartFindOne).not.toHaveBeenCalled();
+    expect(productFindOne).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+});
+
+describe("setCartLineQuantity writes", () => {
+  beforeEach(ownLineFound);
+
+  it("sets the line to the new quantity in one update filtered by the owner and the SKU, without upsert", async () => {
+    cartFindOneAndUpdate.mockReturnValue(
+      query({
+        items: [
+          { sku: "TS-BASIC-SIYAH-S", quantity: 1 },
+          { sku: SKU, quantity: 4 },
+        ],
+      }),
+    );
+
+    const result = await setCartLineQuantity(guest, { sku: SKU, quantity: 4 });
+
+    expect(result).toStrictEqual({ ok: true, itemCount: 5 });
+    expect(cartFindOneAndUpdate).toHaveBeenCalledOnce();
+    expect(cartFindOneAndUpdate).toHaveBeenCalledWith(
+      { guestId: guest.guestId, "items.sku": SKU },
+      { $set: { "items.$.quantity": 4 } },
+      { returnDocument: "after" },
+    );
+    // The only read of the cart is the ownership lookup; the write decides nothing from it.
+    expectOwnershipLookup(SKU);
+  });
+
+  it("sets a socks line by its numbered size SKU", async () => {
+    const socks = "CR-SPOR-BEYAZ-36-40";
+    productFindOne.mockReturnValue(query({ variants: [{ sku: socks, stock: 5 }] }));
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: socks, quantity: 5 }] }));
+
+    expect(await setCartLineQuantity(guest, { sku: socks, quantity: 5 })).toStrictEqual({
+      ok: true,
+      itemCount: 5,
+    });
+    expect(cartFindOneAndUpdate.mock.calls[0][0]).toStrictEqual({
+      guestId: guest.guestId,
+      "items.sku": socks,
+    });
+  });
+
+  it("allows a quantity equal to the stock", async () => {
+    productFindOne.mockReturnValue(query(productWithStock(3)));
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: SKU, quantity: 3 }] }));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 3 })).toStrictEqual({
+      ok: true,
+      itemCount: 3,
+    });
+  });
+
+  it("allows the per-line limit when the stock is higher", async () => {
+    cartFindOneAndUpdate.mockReturnValue(
+      query({ items: [{ sku: SKU, quantity: MAX_QUANTITY_PER_LINE }] }),
+    );
+
+    await setCartLineQuantity(guest, { sku: SKU, quantity: MAX_QUANTITY_PER_LINE });
+
+    expect(cartFindOneAndUpdate.mock.calls[0][1]).toStrictEqual({
+      $set: { "items.$.quantity": MAX_QUANTITY_PER_LINE },
+    });
+  });
+
+  it("lowers a line that is above the stock once the new quantity fits", async () => {
+    productFindOne.mockReturnValue(query(productWithStock(3)));
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: SKU, quantity: 2 }] }));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 2 })).toStrictEqual({
+      ok: true,
+      itemCount: 2,
+    });
+    // Replaces, never adds to, what the line held.
+    expect(cartFindOneAndUpdate.mock.calls[0][1]).toStrictEqual({ $set: { "items.$.quantity": 2 } });
+  });
+
+  it("answers not in cart and creates nothing when the line is removed between the lookup and the write", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query(null));
+
+    expect(await setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).toStrictEqual({
+      ok: false,
+      reason: "not-in-cart",
+    });
+    expect(cartFindOneAndUpdate).toHaveBeenCalledOnce();
+    const options = cartFindOneAndUpdate.mock.calls[0][2] as Record<string, unknown>;
+    expect(options.upsert).toBeUndefined();
+  });
+
+  it("ignores a guest id, price or product id in the input: only the owner's cart and the quantity are used", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: SKU, quantity: 2 }] }));
+
+    await setCartLineQuantity(guest, {
+      sku: SKU,
+      quantity: 2,
+      guestId: OTHER_GUEST_ID,
+      userId: "65f000000000000000000002",
+      price: 1,
+      productId: "attacker-chosen",
+    });
+
+    expect(cartFindOneAndUpdate).toHaveBeenCalledWith(
+      { guestId: guest.guestId, "items.sku": SKU },
+      { $set: { "items.$.quantity": 2 } },
+      { returnDocument: "after" },
+    );
+    expect(JSON.stringify(cartFindOneAndUpdate.mock.calls)).not.toContain(OTHER_GUEST_ID);
+    expect(JSON.stringify(cartFindOneAndUpdate.mock.calls)).not.toContain("attacker-chosen");
+  });
+
+  it("returns only the item count, not the cart document or the stock", async () => {
+    cartFindOneAndUpdate.mockReturnValue(
+      query({ _id: "cart-id", guestId: guest.guestId, items: [{ sku: SKU, quantity: 3 }] }),
+    );
+
+    const result = await setCartLineQuantity(guest, { sku: SKU, quantity: 3 });
+
+    expect(result).toStrictEqual({ ok: true, itemCount: 3 });
+    expect(structuredClone(result)).toStrictEqual(result);
+  });
+
+  it("passes a write error on instead of reporting success", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(setCartLineQuantity(guest, { sku: SKU, quantity: 1 })).rejects.toThrow(
+      "connection lost",
+    );
+  });
+});
+
+describe("removeCartLine", () => {
+  it("pulls the line in one update filtered by the owner and the SKU, without upsert", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [{ sku: "TS-BASIC-SIYAH-S", quantity: 2 }] }));
+
+    const result = await removeCartLine(guest, { sku: ` ${SKU} ` });
+
+    expect(result).toStrictEqual({ ok: true, itemCount: 2 });
+    expect(connectDB).toHaveBeenCalledOnce();
+    expect(cartFindOneAndUpdate).toHaveBeenCalledOnce();
+    expect(cartFindOneAndUpdate).toHaveBeenCalledWith(
+      { guestId: guest.guestId, "items.sku": SKU },
+      { $pull: { items: { sku: SKU } } },
+      { returnDocument: "after" },
+    );
+    expect(cartFindOne).not.toHaveBeenCalled();
+  });
+
+  it("removes a line without looking at the product, so an inactive or deleted one can go", async () => {
+    productFindOne.mockReturnValue(query(null));
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [] }));
+
+    expect(await removeCartLine(guest, { sku: SKU })).toStrictEqual({ ok: true, itemCount: 0 });
+    expect(productFindOne).not.toHaveBeenCalled();
+    expect(productFind).not.toHaveBeenCalled();
+  });
+
+  it("removes a socks line by its numbered size SKU", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [] }));
+
+    await removeCartLine(guest, { sku: "CR-SPOR-BEYAZ-36-40" });
+
+    expect(cartFindOneAndUpdate.mock.calls[0][1]).toStrictEqual({
+      $pull: { items: { sku: "CR-SPOR-BEYAZ-36-40" } },
+    });
+  });
+
+  it("answers not in cart and creates nothing when the guest has no cart or no line for the SKU", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query(null));
+
+    expect(await removeCartLine(guest, { sku: SKU })).toStrictEqual({
+      ok: false,
+      reason: "not-in-cart",
+    });
+    expect(cartFindOneAndUpdate).toHaveBeenCalledOnce();
+    const options = cartFindOneAndUpdate.mock.calls[0][2] as Record<string, unknown>;
+    expect(options.upsert).toBeUndefined();
+  });
+
+  it("ignores a guest id, quantity or product id in the input", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query({ items: [] }));
+
+    await removeCartLine(guest, {
+      sku: SKU,
+      guestId: OTHER_GUEST_ID,
+      quantity: 3,
+      productId: "attacker-chosen",
+    });
+
+    expect(cartFindOneAndUpdate).toHaveBeenCalledWith(
+      { guestId: guest.guestId, "items.sku": SKU },
+      { $pull: { items: { sku: SKU } } },
+      { returnDocument: "after" },
+    );
+    expect(JSON.stringify(cartFindOneAndUpdate.mock.calls)).not.toContain(OTHER_GUEST_ID);
+  });
+
+  it.each([
+    ["an operator object as SKU", { sku: { $ne: null } }],
+    ["a regex operator as SKU", { sku: { $regex: ".*" } }],
+    ["an empty SKU", { sku: "  " }],
+    ["an overlong SKU", { sku: "A".repeat(65) }],
+    ["a missing SKU", {}],
+    ["no input at all", undefined],
+  ])("rejects %s without touching the database", async (_label, input) => {
+    expect(await removeCartLine(guest, input)).toStrictEqual({ ok: false, reason: "invalid-input" });
+    expect(connectDB).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+
+  it.each(HOSTILE_GUEST_IDS)(
+    "treats a guest id that is %s as not in the cart, without touching the database",
+    async (_label, guestId) => {
+      expect(
+        await removeCartLine({ guestId: guestId as unknown as string }, { sku: SKU }),
+      ).toStrictEqual({ ok: false, reason: "not-in-cart" });
+      expect(connectDB).not.toHaveBeenCalled();
+      expectNoCartWrite();
+    },
+  );
+
+  it("does not handle member carts yet and fails closed", async () => {
+    await expect(removeCartLine({ userId: "65f000000000000000000002" }, { sku: SKU })).rejects.toThrow();
+    expect(connectDB).not.toHaveBeenCalled();
+    expectNoCartWrite();
+  });
+
+  it("returns only the item count, not the cart document", async () => {
+    cartFindOneAndUpdate.mockReturnValue(
+      query({ _id: "cart-id", guestId: guest.guestId, items: [{ sku: "OTHER", quantity: 1 }] }),
+    );
+
+    const result = await removeCartLine(guest, { sku: SKU });
+
+    expect(result).toStrictEqual({ ok: true, itemCount: 1 });
+    expect(structuredClone(result)).toStrictEqual(result);
+  });
+
+  it("passes a write error on instead of reporting success", async () => {
+    cartFindOneAndUpdate.mockReturnValue(query(new Error("connection lost")));
+
+    await expect(removeCartLine(guest, { sku: SKU })).rejects.toThrow("connection lost");
+  });
+
+  it("passes a connection error on without querying", async () => {
+    connectDB.mockRejectedValue(new Error("server selection timed out"));
+
+    await expect(removeCartLine(guest, { sku: SKU })).rejects.toThrow();
+    expectNoCartWrite();
+  });
+});
