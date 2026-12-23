@@ -128,7 +128,7 @@ Yazmadığın bulgular olduğu gibi kalır; görmezden gelmek için bir şey yap
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
       error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
@@ -152,6 +152,8 @@ src/
     money.ts        # formatPrice (kuruş -> "₺199,90")
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
+    search-page.ts  # arama sayfasının mantığı: q parametresinin okunması, reddedilen aramanın Türkçe uyarısı, kutuya geri yazılan metin
+    search-pattern.ts  # arama metninden ürün adı regex'i: özel karakterleri kaçırır, Türkçe i/İ ve ı/I eşlemesini ekler
     security-headers.ts  # next.config.ts'in tüm yollara verdiği güvenlik header'ları ve statik CSP (HSTS yalnızca production'da); config yüklediği için server-only, next/* ve @/ alias import etmez
     ui.ts           # cn (sınıf adlarını birleştirir, çakışanı çözmez) ve fieldAria (form alanının ipucu/hata ARIA bağı)
     variant-selection.ts  # ürün sayfasındaki renk/beden seçiminin mantığı
