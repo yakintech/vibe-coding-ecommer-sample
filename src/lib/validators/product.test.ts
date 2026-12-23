@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   PRODUCT_SORTS,
+  SEARCH_QUERY_MAX_LENGTH,
+  SEARCH_QUERY_MIN_LENGTH,
   categoryListingSchema,
   productInputSchema,
   productSlugSchema,
+  searchQuerySchema,
 } from "./product";
 
 const base = {
@@ -113,5 +116,62 @@ describe("categoryListingSchema", () => {
     ["a missing sort", { category: "tshirt" }],
   ])("rejects %s", (_label, input) => {
     expect(categoryListingSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe("searchQuerySchema", () => {
+  it("accepts a plain word as it is", () => {
+    expect(searchQuerySchema.parse("basic")).toBe("basic");
+  });
+
+  it("trims leading and trailing whitespace", () => {
+    expect(searchQuerySchema.parse("  basic tişört \t")).toBe("basic tişört");
+  });
+
+  it("keeps Turkish characters", () => {
+    expect(searchQuerySchema.parse("ılık İğne şÇöÜ")).toBe("ılık İğne şÇöÜ");
+  });
+
+  it.each([
+    ["dot star", ".*"],
+    ["opening parentheses", "(("],
+    ["brackets", "[a]"],
+    ["a backslash", "a\\b"],
+    ["a dollar sign", "$ne"],
+  ])("accepts regex special characters as plain text (%s)", (_label, text) => {
+    expect(searchQuerySchema.parse(text)).toBe(text);
+  });
+
+  it("accepts the shortest and the longest allowed length", () => {
+    expect(searchQuerySchema.safeParse("a".repeat(SEARCH_QUERY_MIN_LENGTH)).success).toBe(true);
+    expect(searchQuerySchema.safeParse("ş".repeat(SEARCH_QUERY_MAX_LENGTH)).success).toBe(true);
+  });
+
+  it("measures the length after trimming", () => {
+    const longest = "a".repeat(SEARCH_QUERY_MAX_LENGTH);
+    expect(searchQuerySchema.parse(`   ${longest}   `)).toBe(longest);
+    const tooShort = "a".repeat(SEARCH_QUERY_MIN_LENGTH - 1);
+    expect(searchQuerySchema.safeParse(`   ${tooShort}   `).success).toBe(false);
+  });
+
+  it.each([
+    ["an empty string", ""],
+    ["only whitespace", "    "],
+    ["one character", "a".repeat(SEARCH_QUERY_MIN_LENGTH - 1)],
+    ["one Turkish character", "ı"],
+    ["one character over the limit", "a".repeat(SEARCH_QUERY_MAX_LENGTH + 1)],
+    ["one Turkish character over the limit", "ğ".repeat(SEARCH_QUERY_MAX_LENGTH + 1)],
+    ["a NUL byte", "ba\u0000sic"],
+    ["a line break", "ba\nsic"],
+    ["a carriage return", "ba\rsic"],
+    ["a tab inside the text", "ba\tsic"],
+    ["an array (repeated ?q=)", ["basic", "tişört"]],
+    ["an operator object", { $ne: null }],
+    ["a regex operator object", { $regex: ".*" }],
+    ["a number", 42],
+    ["null", null],
+    ["undefined", undefined],
+  ])("rejects %s", (_label, input) => {
+    expect(searchQuerySchema.safeParse(input).success).toBe(false);
   });
 });
