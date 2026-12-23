@@ -129,7 +129,7 @@ public/images/      # statik görseller; şu an about (hakkımızda sayfasının
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; adet değiştirme yok), iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu) ve hakkimizda (kodda sabit metin ve görselle statik sayfa)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; adet değiştirme yok), iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu), hakkimizda (kodda sabit metin ve görselle statik sayfa) ve yasal sayfalar kvkk, mesafeli-satis-sozlesmesi, on-bilgilendirme, iade-ve-degisim (kodda sabit demo metinle statik sayfalar)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
       error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
@@ -151,9 +151,11 @@ src/
     cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı, ara toplam
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     category-page.ts  # kategori sayfasının mantığı: adres kelimesi -> kategori eşlemesi, menü bağlantıları, sirala parametresinin izin listesi
-    footer.ts       # vitrin footer'ının sabitleri: mağaza adı, kısa açıklama, sabit yıllı telif satırı, bağlantılar (yalnızca var olan sayfalar); CONTACT_PATH, ABOUT_PATH
+    footer.ts       # vitrin footer'ının sabitleri: mağaza adı, kısa açıklama, sabit yıllı telif satırı, bağlantılar (yalnızca var olan sayfalar) ve ayrı grup olarak yasal sayfa bağlantıları; CONTACT_PATH, ABOUT_PATH
     home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
     home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
+    legal-content.ts  # yasal sayfaların kodda sabit demo metni (gerçek kullanımdan önce hukuki metinle değiştirilmeli), adresleri ve demo uyarısı
+    legal-page.ts   # requireLegalPage (adresin metni yoksa modül yüklenirken hata fırlatır, build durur) ve bölüm başlığı id'si
     money.ts        # formatPrice (kuruş -> "₺199,90")
     nav-link.ts     # isCurrentPage: üst menü bağlantısının aria-current kararı (tam eşleşme, sondaki / yok sayılır)
     slug.ts         # slugify (Türkçe karakter dönüşümü)
