@@ -17,11 +17,12 @@ Tişört ve çorap satan, orta büyüklükte bir e-ticaret sitesi. Vitrin (müş
 
 ### Verilen kararlar
 
-- **Deploy ortamı:** DigitalOcean App Platform (Web Service). `main` dalından yayınlanır; build `pnpm install --frozen-lockfile && pnpm build`, çalıştırma `pnpm start`. `MONGODB_URI` çalışma zamanında şifreli değişken olarak, `NEXT_PUBLIC_SITE_URL` build sırasında da verilir. Veritabanı MongoDB Atlas'tadır; Atlas ağ erişimi yalnızca uygulamanın sabit çıkış IP'lerine açılır.
+- **Deploy ortamı:** DigitalOcean App Platform (Web Service). `main` dalından yayınlanır; build `pnpm install --frozen-lockfile && pnpm build`, çalıştırma `pnpm start`. `MONGODB_URI` ve `RATE_LIMIT_SECRET` çalışma zamanında şifreli değişken olarak, `NEXT_PUBLIC_SITE_URL` build sırasında da verilir. Veritabanı MongoDB Atlas'tadır; Atlas ağ erişimi yalnızca uygulamanın sabit çıkış IP'lerine açılır.
+- **Rate limit altyapısı:** MongoDB'de TTL index'li sayaç koleksiyonu (`rateLimits`), sabit pencere; ek servis yok. Sepete ekleme sınırı IP başına dakikada 30 istek (60 saniyelik pencere). İstemci IP'si yalnızca App Platform'un verdiği `do-connecting-ip` header'ından okunur; `x-forwarded-for` okunmaz. IPv6 adresleri /64 önekine indirilir. Sayaç anahtarına IP açık metin girmez, `RATE_LIMIT_SECRET` ile HMAC-SHA256'sı girer. Production'da header gelmezse istek ortak `unknown` kovasına düşer. Aşım pencere başına yalnızca ilk retle, IP'siz loglanır. `RATE_LIMIT_SECRET` eksikse deploy başarılı görünür ama header'lı her sepete ekleme reddedilir.
 
 ### Henüz karar verilmeyenler
 
-Kimlik doğrulama kütüphanesi, ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi, rate limit altyapısı. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
+Kimlik doğrulama kütüphanesi, ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
 
 ## Komutlar
 
@@ -131,7 +132,7 @@ scripts/seed.ts     # örnek veri
 src/
   app/
     (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; adet değiştirme yok) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
-      actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
+      actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme, IP başına rate limit'li)
       error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
     global-error.tsx  # kök layout çökerse devreye giren hata sayfası; kendi html/body'sini taşır
@@ -144,7 +145,8 @@ src/
   lib/
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
-    cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı; ekleme, adet okuma ve sepet okuma hatalarının log kayıtları
+    cart-feedback.ts  # sepete ekleme reddinin ve rate limit aşımının Türkçe mesajı; ekleme, rate limit, adet okuma ve sepet okuma olaylarının log kayıtları
+    cart-rate-limit.ts  # sepete ekleme isteğini rate limit'e sayar (do-connecting-ip header'ı); hata olursa reddeder; next/headers kullanır
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
     cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu; CART_PATH
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
@@ -154,6 +156,7 @@ src/
     home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
     home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
     money.ts        # formatPrice (kuruş -> "₺199,90")
+    rate-limit.ts   # sabit pencereli rate limit'in saf mantığı: sepete ekleme politikası, IP ayrıştırma ve IPv6 /64 kovası, HMAC'li sayaç anahtarı, pencere hesabı
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
     search-page.ts  # arama sayfasının mantığı: q parametresinin okunması, reddedilen aramanın Türkçe uyarısı, kutuya geri yazılan metin
@@ -164,8 +167,8 @@ src/
     visitor-cart.ts  # sepet sayfası için ziyaretçinin sepetini cookie'den okur; hata loglanıp yeniden fırlatılır; next/server kullanır
     db/
       connect.ts    # connectDB
-      models/       # product, user, cart, order
-    services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepetine ekleme, toplam adet ve satırlarıyla sepet okuma)
+      models/       # product, user, cart, order, rate-limit (rateLimits sayaç koleksiyonu, TTL index'li)
+    services/       # iş mantığı; şu an product, cart (yalnızca misafir sepetine ekleme, toplam adet ve satırlarıyla sepet okuma) ve rate-limit (sayacı tek upsert ile artırır)
     validators/     # Zod şemaları; şu an product ve cart
 ```
 
@@ -251,6 +254,7 @@ Geliştirme birim testiyle yürür. Davranış ekleyen ya da değiştiren her i�
 ```
 MONGODB_URI=            # yerelde: mongodb://localhost:27017/ecommerce?replicaSet=rs0
 NEXT_PUBLIC_SITE_URL=
+RATE_LIMIT_SECRET=      # gizli, en az 32 karakter (openssl rand -base64 32); yerelde boş kalabilir
 ```
 
 `NEXT_PUBLIC_` öneki olan her şey tarayıcıya gider; gizli anahtarlara bu öneki verme.
