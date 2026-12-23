@@ -128,7 +128,7 @@ Yazmadığın bulgular olduğu gibi kalır; görmezden gelmek için bir şey yap
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
     globals.css     # tasarım token'ları: anlam adlı renkler ve Tailwind tema eşlemesi
@@ -143,6 +143,7 @@ src/
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
     catalog.ts      # kategoriler ve kategoriye göre bedenler
+    category-page.ts  # kategori sayfasının mantığı: adres kelimesi -> kategori eşlemesi, menü bağlantıları, sirala parametresinin izin listesi
     home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
     home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
     money.ts        # formatPrice (kuruş -> "₺199,90")
@@ -160,7 +161,7 @@ src/
 
 Testler, sınadıkları dosyanın yanında aynı adla `*.test.ts` olarak durur.
 
-Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında kategori, sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/admin`; `services` altında order, inventory.
+Henüz yazılmadı, eklenince şu konumlara gelecek: `app/(store)` altında sepet ve checkout; `app/(account)` altında giriş ve siparişlerim; `app/admin` altında yönetim paneli; `app/api` altında yalnızca webhook'lar; `components/admin`; `services` altında order, inventory.
 
 ## Mimari kurallar
 
