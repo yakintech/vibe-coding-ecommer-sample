@@ -128,7 +128,7 @@ Yazmadığın bulgular olduğu gibi kalır; görmezden gelmek için bir şey yap
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; satır adedini değiştirme ve satırı kaldırma) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları, ara toplamı, kargosu, ücretsiz kargoya kalan tutarı ve genel toplamı; satır adedini değiştirme ve satırı kaldırma) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
       actions/      # vitrin Server Action'ları; şu an cart (misafir sepetine ekleme, satır adedini değiştirme, satırı kaldırma)
       error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
@@ -144,14 +144,15 @@ src/
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme ve adet değiştirme kararı, toplam adet; sepet satırı action'larının sonuç tipi
     cart-feedback.ts  # sepete ekleme, adet değiştirme ve satır kaldırma reddinin Türkçe mesajları; bu işlemlerin, adet okuma ve sepet okuma hatalarının log kayıtları
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
-    cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu; satır kontrolleri: adedi değişebilir mi, adet seçenekleri, etiketler, sonuç mesajı; CART_PATH
+    cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu, kargo satırı ve ücretsiz kargoya kalan tutar metni, özet etiketleri; satır kontrolleri: adedi değişebilir mi, adet seçenekleri, etiketler, sonuç mesajı; CART_PATH
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
-    cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı, ara toplam
+    cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı; ara toplam, kargo ve genel toplam lib/pricing.ts'ten
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     category-page.ts  # kategori sayfasının mantığı: adres kelimesi -> kategori eşlemesi, menü bağlantıları, sirala parametresinin izin listesi
     home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
     home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
     money.ts        # formatPrice (kuruş -> "₺199,90")
+    pricing.ts      # kargo kuralı (sabit ücret, ücretsiz kargo eşiği) ve calculateOrderTotals: ara toplam, kargo, genel toplam, ücretsiz kargoya kalan tutar
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
     search-page.ts  # arama sayfasının mantığı: q parametresinin okunması, reddedilen aramanın Türkçe uyarısı, kutuya geri yazılan metin

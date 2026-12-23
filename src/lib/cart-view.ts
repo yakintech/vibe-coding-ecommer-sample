@@ -1,3 +1,5 @@
+import { calculateOrderTotals, type OrderTotals } from "@/lib/pricing";
+
 /**
  * Why a cart line cannot be bought as it stands, or that it can.
  *
@@ -41,12 +43,16 @@ export type CartViewLine = CartViewLineBase &
     | { status: "unavailable"; unitPrice: null; lineTotal: null }
   );
 
-/** The cart page's data. Plain and serializable. */
-export type CartView = {
+/**
+ * The cart page's data. Plain and serializable.
+ *
+ * The totals come from `calculateOrderTotals` over the lines: `subtotal` is
+ * the sum of the non-null `lineTotal`s, and `shipping`, `total` and
+ * `freeShippingRemaining` follow the shipping rule in `lib/pricing`. All in kuruş.
+ */
+export type CartView = OrderTotals & {
   /** In the order they were added. */
   lines: CartViewLine[];
-  /** Sum of the non-null `lineTotal`s, in kuruş. */
-  subtotal: number;
   /** All units in the cart, every line included; the same number as the header badge. */
   itemCount: number;
   /** True when any line is not `available`. */
@@ -78,7 +84,7 @@ export type CartViewProductSource = {
 };
 
 export function emptyCartView(): CartView {
-  return { lines: [], subtotal: 0, itemCount: 0, hasIssues: false };
+  return { lines: [], ...calculateOrderTotals([]), itemCount: 0, hasIssues: false };
 }
 
 function isPositiveWholeNumber(value: unknown): value is number {
@@ -138,6 +144,9 @@ function toCartViewLine(
  * - `out-of-stock` and `unavailable` lines do not count: nothing in them can
  *   be bought.
  *
+ * Shipping is charged only when some line counts: a cart whose lines are all
+ * out of stock or unavailable has nothing to ship.
+ *
  * A line whose quantity is not a positive whole number is left out, as
  * `cartItemCount` does, so a bad document cannot produce a negative total.
  */
@@ -155,7 +164,7 @@ export function toCartView(
 
   return {
     lines,
-    subtotal: lines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0),
+    ...calculateOrderTotals(lines),
     itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
     hasIssues: lines.some((line) => line.status !== "available"),
   };

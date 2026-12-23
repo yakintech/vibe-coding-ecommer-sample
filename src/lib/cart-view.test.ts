@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SHIPPING } from "./pricing";
 import {
   emptyCartView,
   toCartView,
@@ -62,8 +63,16 @@ function onlyLine(products: CartViewProductSource[], quantity: unknown = 1): Car
 }
 
 describe("emptyCartView", () => {
-  it("has no lines, a zero subtotal, no items and no issues", () => {
-    expect(emptyCartView()).toStrictEqual({ lines: [], subtotal: 0, itemCount: 0, hasIssues: false });
+  it("has no lines, zero totals and shipping, no free-shipping note, no items and no issues", () => {
+    expect(emptyCartView()).toStrictEqual({
+      lines: [],
+      subtotal: 0,
+      shipping: 0,
+      total: 0,
+      freeShippingRemaining: null,
+      itemCount: 0,
+      hasIssues: false,
+    });
   });
 
   it("returns a fresh object each time", () => {
@@ -422,6 +431,152 @@ describe("toCartView totals", () => {
       "TS-BASIC-BEYAZ-XXL",
       "TS-BASIC-SIYAH-M",
     ]);
+  });
+});
+
+describe("toCartView shipping and order total", () => {
+  it("charges shipping for a cart one kuruş below the free-shipping threshold", () => {
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 1)],
+      [singleVariantProduct({ stock: 5 }, SHIPPING.freeThreshold - 1)],
+    );
+    expect(view).toMatchObject({
+      subtotal: 74999,
+      shipping: 4990,
+      total: 79989,
+      freeShippingRemaining: 1,
+    });
+  });
+
+  it("ships for free at exactly the threshold", () => {
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 1)],
+      [singleVariantProduct({ stock: 5 }, SHIPPING.freeThreshold)],
+    );
+    expect(view).toMatchObject({
+      subtotal: 75000,
+      shipping: 0,
+      total: 75000,
+      freeShippingRemaining: null,
+    });
+  });
+
+  it.each([
+    ["just below the threshold", 24999, { subtotal: 74997, shipping: 4990, total: 79987, freeShippingRemaining: 3 }],
+    ["at the threshold", 25000, { subtotal: 75000, shipping: 0, total: 75000, freeShippingRemaining: null }],
+  ])("applies the same rule to a socks-only cart %s", (_label, basePrice, totals) => {
+    const view = toCartView([item(SOCKS_ID, "SK-CIZGILI-36-40", 3)], [socks({ basePrice })]);
+    expect(view.lines[0]).toMatchObject({ status: "available", size: "36-40" });
+    expect(view).toMatchObject(totals);
+  });
+
+  it("does not let an out-of-stock line count toward free shipping", () => {
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 1), item(SOCKS_ID, "SK-CIZGILI-36-40", 1)],
+      [singleVariantProduct({ stock: 0, price: 80000 }), socks()],
+    );
+    expect(view.lines[0]).toMatchObject({ status: "out-of-stock", unitPrice: 80000 });
+    expect(view).toMatchObject({
+      subtotal: 4990,
+      shipping: 4990,
+      total: 9980,
+      freeShippingRemaining: 70010,
+    });
+  });
+
+  it("does not let a line of an inactive product count toward free shipping", () => {
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 4), item(SOCKS_ID, "SK-CIZGILI-36-40", 1)],
+      [tshirt({ isActive: false }), socks()],
+    );
+    expect(view).toMatchObject({ subtotal: 4990, shipping: 4990, total: 9980 });
+  });
+
+  it("charges no shipping and has no note when no line can be bought, though the lines are shown", () => {
+    const view = toCartView(
+      [
+        item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 2),
+        item(SOCKS_ID, "SK-CIZGILI-36-40", 1),
+        item("65f000000000000000000009", "GONE", 1),
+      ],
+      [
+        tshirt({ isActive: false }),
+        socks({ variants: [{ sku: "SK-CIZGILI-36-40", color: "Lacivert", size: "36-40", stock: 0 }] }),
+      ],
+    );
+    expect(view.lines.map((line) => line.status)).toEqual([
+      "unavailable",
+      "out-of-stock",
+      "unavailable",
+    ]);
+    expect(view).toMatchObject({
+      subtotal: 0,
+      shipping: 0,
+      total: 0,
+      freeShippingRemaining: null,
+      itemCount: 4,
+      hasIssues: true,
+    });
+  });
+
+  it("decides shipping on an insufficient-stock line at the cart quantity, not the stock", () => {
+    // 3 in stock would be 59970 (below the threshold); 4 in the cart is 79960.
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 4)],
+      [singleVariantProduct({ stock: 3 })],
+    );
+    expect(view.lines[0].status).toBe("insufficient-stock");
+    expect(view).toMatchObject({
+      subtotal: 79960,
+      shipping: 0,
+      total: 79960,
+      freeShippingRemaining: null,
+    });
+  });
+
+  it("charges shipping for a buyable variant priced 0", () => {
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 2)],
+      [singleVariantProduct({ stock: 5, price: 0 }, 19990)],
+    );
+    expect(view).toMatchObject({
+      subtotal: 0,
+      shipping: 4990,
+      total: 4990,
+      freeShippingRemaining: 75000,
+    });
+  });
+
+  it("keeps total = subtotal + shipping for a mixed cart", () => {
+    const view = toCartView(
+      [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 2), item(SOCKS_ID, "SK-CIZGILI-36-40", 3)],
+      [tshirt(), socks()],
+    );
+    expect(view).toMatchObject({
+      subtotal: 54950,
+      shipping: 4990,
+      total: 59940,
+      freeShippingRemaining: 20050,
+    });
+  });
+
+  it("fails instead of totalling a line whose total leaves the safe integer range", () => {
+    expect(() =>
+      toCartView(
+        [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 2)],
+        [singleVariantProduct({ stock: 5 }, Number.MAX_SAFE_INTEGER)],
+      ),
+    ).toThrow(RangeError);
+  });
+
+  it("fails instead of totalling a subtotal that leaves the safe integer range", () => {
+    const half = Math.floor(Number.MAX_SAFE_INTEGER / 2) + 1;
+    expect(() =>
+      toCartView(
+        [item(TSHIRT_ID, "TS-BASIC-SIYAH-M", 1), item(SOCKS_ID, "SK-CIZGILI-36-40", 1)],
+        [singleVariantProduct({ stock: 5 }, half), socks({ basePrice: half })],
+      ),
+    ).toThrow(RangeError);
   });
 });
 

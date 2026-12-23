@@ -578,7 +578,15 @@ describe("getCartView", () => {
     const view = await getCartView(guest);
 
     expect(structuredClone(view)).toStrictEqual(view);
-    expect(Object.keys(view).sort()).toEqual(["hasIssues", "itemCount", "lines", "subtotal"]);
+    expect(Object.keys(view).sort()).toEqual([
+      "freeShippingRemaining",
+      "hasIssues",
+      "itemCount",
+      "lines",
+      "shipping",
+      "subtotal",
+      "total",
+    ]);
     const serialized = JSON.stringify(view);
     expect(serialized).not.toMatch(/"stock"\s*:/);
     expect(serialized).not.toContain(TSHIRT_ID);
@@ -596,6 +604,9 @@ describe("getCartView", () => {
     expect(await getCartView(guest)).toStrictEqual({
       lines: [],
       subtotal: 0,
+      shipping: 0,
+      total: 0,
+      freeShippingRemaining: null,
       itemCount: 0,
       hasIssues: false,
     });
@@ -615,6 +626,9 @@ describe("getCartView", () => {
     expect(await getCartView({ guestId: guestId as unknown as string })).toStrictEqual({
       lines: [],
       subtotal: 0,
+      shipping: 0,
+      total: 0,
+      freeShippingRemaining: null,
       itemCount: 0,
       hasIssues: false,
     });
