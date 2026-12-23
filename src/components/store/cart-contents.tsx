@@ -17,6 +17,11 @@ import {
   cartLineQuantityOptions,
   cartLineTitle,
   cartLineVariantText,
+  freeShippingRemainingText,
+  ORDER_TOTAL_LABEL,
+  SHIPPING_LABEL,
+  shippingText,
+  SUBTOTAL_LABEL,
 } from "@/lib/cart-page";
 import type { CartViewLine } from "@/lib/cart-view";
 import { readVisitorCart } from "@/lib/visitor-cart";
@@ -45,6 +50,8 @@ export async function CartContents() {
   }
 
   const notice = cartIssuesNotice(cart);
+  const freeShipping = shippingText(cart);
+  const freeShippingRemaining = freeShippingRemainingText(cart);
 
   return (
     <div className={layoutClass}>
@@ -69,13 +76,26 @@ export async function CartContents() {
             <dt className="text-muted">Ürün sayısı</dt>
             <dd className="tabular-nums">{cartItemCountText(cart.itemCount)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
-            <dt className="font-medium">Ara toplam</dt>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted">{SUBTOTAL_LABEL}</dt>
             <dd>
               <Price amount={cart.subtotal} />
             </dd>
           </div>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted">{SHIPPING_LABEL}</dt>
+            <dd>{freeShipping ?? <Price amount={cart.shipping} />}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
+            <dt className="font-semibold">{ORDER_TOTAL_LABEL}</dt>
+            <dd>
+              <Price amount={cart.total} size="lg" />
+            </dd>
+          </div>
         </dl>
+        {freeShippingRemaining !== null ? (
+          <p className="mt-3 text-sm leading-6 text-muted">{freeShippingRemaining}</p>
+        ) : null}
         {notice !== null ? (
           <Alert tone="warning" className="mt-4">
             {notice}
@@ -176,8 +196,14 @@ export function CartContentsSkeleton() {
       </ul>
       <div className="rounded-lg border border-border p-6">
         <Skeleton className="h-7 w-32 rounded-md" />
+        {/* Item count, subtotal and shipping rows, the total row, then the free-shipping note. */}
         <Skeleton className="mt-4 h-6 w-full rounded-md" />
-        <Skeleton className="mt-3 h-7 w-full rounded-md" />
+        <Skeleton className="mt-3 h-6 w-full rounded-md" />
+        <Skeleton className="mt-3 h-6 w-full rounded-md" />
+        <div className="mt-3 border-t border-border pt-3">
+          <Skeleton className="h-8 w-full rounded-md" />
+        </div>
+        <Skeleton className="mt-3 h-6 w-2/3 rounded-md" />
       </div>
     </div>
   );

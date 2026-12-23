@@ -1,6 +1,8 @@
 import { clampQuantity, MAX_QUANTITY, MIN_QUANTITY } from "@/lib/add-to-cart";
 import type { CartLineFormState } from "@/lib/cart";
 import type { CartLineStatus, CartView, CartViewLine } from "@/lib/cart-view";
+import { formatPrice } from "@/lib/money";
+import type { OrderTotals } from "@/lib/pricing";
 
 /** Address of the cart page. The header's cart indicator links here. */
 export const CART_PATH = "/sepet";
@@ -48,6 +50,41 @@ export function cartLineVariantText(line: Pick<CartViewLine, "color" | "size">):
 /** "3 ürün": every unit in the cart. */
 export function cartItemCountText(itemCount: number): string {
   return `${itemCount} ürün`;
+}
+
+/** Label of the summary's subtotal row. */
+export const SUBTOTAL_LABEL = "Ara toplam";
+
+/** Label of the summary's shipping row. */
+export const SHIPPING_LABEL = "Kargo";
+
+/** Shown in the shipping row in place of an amount when shipping is free. */
+export const FREE_SHIPPING_TEXT = "Ücretsiz";
+
+/** Label of the summary's grand total row. */
+export const ORDER_TOTAL_LABEL = "Genel toplam";
+
+/** Shown in the shipping row when no line can be bought, so there is nothing to ship. */
+export const NO_SHIPPING_TEXT = "—";
+
+/**
+ * What the shipping row shows: `NO_SHIPPING_TEXT` when no line can be bought,
+ * `FREE_SHIPPING_TEXT` when the fee is `0`, otherwise `null` and the row shows
+ * the fee as a price.
+ */
+export function shippingText(
+  cart: Pick<OrderTotals, "shipping"> & Pick<CartView, "lines">,
+): string | null {
+  if (!cart.lines.some((line) => line.lineTotal !== null)) return NO_SHIPPING_TEXT;
+  return cart.shipping === 0 ? FREE_SHIPPING_TEXT : null;
+}
+
+/** "Ücretsiz kargoya ₺250,10 kaldı", or `null` when shipping is already free or there is nothing to ship. */
+export function freeShippingRemainingText(
+  totals: Pick<OrderTotals, "freeShippingRemaining">,
+): string | null {
+  if (totals.freeShippingRemaining === null) return null;
+  return `Ücretsiz kargoya ${formatPrice(totals.freeShippingRemaining)} kaldı`;
 }
 
 /**

@@ -15,8 +15,17 @@ import {
   cartLineHref,
   cartLineTitle,
   cartLineVariantText,
+  FREE_SHIPPING_TEXT,
+  freeShippingRemainingText,
   MISSING_PRODUCT_NAME,
+  NO_SHIPPING_TEXT,
+  ORDER_TOTAL_LABEL,
+  SHIPPING_LABEL,
+  shippingText,
+  SUBTOTAL_LABEL,
 } from "./cart-page";
+import { formatPrice } from "./money";
+import { SHIPPING } from "./pricing";
 
 describe("CART_PATH", () => {
   it("is the Turkish cart address", () => {
@@ -351,5 +360,71 @@ describe("cartLineStatusMessage", () => {
         pending: false,
       }),
     ).toBeNull();
+  });
+});
+
+describe("summary labels", () => {
+  it("names the subtotal, shipping and grand total rows in Turkish", () => {
+    expect(SUBTOTAL_LABEL).toBe("Ara toplam");
+    expect(SHIPPING_LABEL).toBe("Kargo");
+    expect(ORDER_TOTAL_LABEL).toBe("Genel toplam");
+  });
+});
+
+describe("shippingText", () => {
+  const withLineTotals = (shipping: number, ...lineTotals: (number | null)[]) => ({
+    shipping,
+    lines: lineTotals.map((lineTotal) => ({ lineTotal })) as unknown as CartViewLine[],
+  });
+
+  it("says shipping is free when the fee is 0 and something can be bought", () => {
+    expect(shippingText(withLineTotals(0, 75000))).toBe("Ücretsiz");
+    expect(FREE_SHIPPING_TEXT).toBe("Ücretsiz");
+  });
+
+  it("has no text when a fee is charged, so the row shows the fee as a price", () => {
+    expect(shippingText(withLineTotals(SHIPPING.fee, 74999))).toBeNull();
+  });
+
+  it("has no text for a buyable line priced 0, which is charged the fee", () => {
+    expect(shippingText(withLineTotals(SHIPPING.fee, 0))).toBeNull();
+  });
+
+  it("counts a line priced 0 as something to ship, not as nothing", () => {
+    expect(shippingText(withLineTotals(0, 0))).toBe(FREE_SHIPPING_TEXT);
+  });
+
+  it.each([
+    ["an empty cart", withLineTotals(0)],
+    ["a cart whose lines cannot be bought", withLineTotals(0, null, null)],
+  ])("shows a dash, not \"Ücretsiz\", for %s", (_label, cart) => {
+    expect(shippingText(cart)).toBe("—");
+    expect(NO_SHIPPING_TEXT).toBe("—");
+  });
+
+  it("shows shipping as free when a buyable line sits next to lines that cannot be bought", () => {
+    expect(shippingText(withLineTotals(0, null, 80000))).toBe(FREE_SHIPPING_TEXT);
+  });
+});
+
+describe("freeShippingRemainingText", () => {
+  it("tells how much more is needed, formatted as a price", () => {
+    expect(freeShippingRemainingText({ freeShippingRemaining: 25010 })).toBe(
+      "Ücretsiz kargoya ₺250,10 kaldı",
+    );
+  });
+
+  it.each([
+    ["one kuruş", 1, "₺0,01"],
+    ["the whole threshold, for a cart priced 0", SHIPPING.freeThreshold, "₺750,00"],
+  ])("writes %s with formatPrice", (_label, remaining, price) => {
+    expect(freeShippingRemainingText({ freeShippingRemaining: remaining })).toBe(
+      `Ücretsiz kargoya ${price} kaldı`,
+    );
+    expect(price).toBe(formatPrice(remaining));
+  });
+
+  it("has no note when shipping is already free or there is nothing to ship", () => {
+    expect(freeShippingRemainingText({ freeShippingRemaining: null })).toBeNull();
   });
 });
