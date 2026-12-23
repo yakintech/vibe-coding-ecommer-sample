@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { CartIndicator, CartIndicatorFallback } from "@/components/store/cart-indicator";
 import { SearchForm } from "@/components/store/search-form";
+import { StoreFooter } from "@/components/store/store-footer";
 import { CATEGORY_LINKS } from "@/lib/category-page";
+import { CONTACT_PATH } from "@/lib/footer";
 
 export default function StoreLayout({ children }: LayoutProps<"/">) {
   return (
@@ -29,7 +31,7 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
                 </li>
               ))}
               <li>
-                <Link href="/iletisim" className={buttonClass({ variant: "ghost" })}>
+                <Link href={CONTACT_PATH} className={buttonClass({ variant: "ghost" })}>
                   İletişim
                 </Link>
               </li>
@@ -44,9 +46,7 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">{children}</main>
-      <footer className="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500">
-        Tişört & Çorap Mağazası
-      </footer>
+      <StoreFooter />
     </>
   );
 }
