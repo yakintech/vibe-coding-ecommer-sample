@@ -17,11 +17,12 @@ Tişört ve çorap satan, orta büyüklükte bir e-ticaret sitesi. Vitrin (müş
 
 ### Verilen kararlar
 
-- **Deploy ortamı:** DigitalOcean App Platform (Web Service). `main` dalından yayınlanır; build `pnpm install --frozen-lockfile && pnpm build`, çalıştırma `pnpm start`. `MONGODB_URI` çalışma zamanında şifreli değişken olarak, `NEXT_PUBLIC_SITE_URL` build sırasında da verilir. Veritabanı MongoDB Atlas'tadır; Atlas ağ erişimi yalnızca uygulamanın sabit çıkış IP'lerine açılır.
+- **Deploy ortamı:** DigitalOcean App Platform (Web Service). `main` dalından yayınlanır; build `pnpm install --frozen-lockfile && pnpm build`, çalıştırma `pnpm start`. `MONGODB_URI` ve `BETTER_AUTH_SECRET` çalışma zamanında şifreli değişken olarak, `NEXT_PUBLIC_SITE_URL` build sırasında da verilir. Veritabanı MongoDB Atlas'tadır; Atlas ağ erişimi yalnızca uygulamanın sabit çıkış IP'lerine açılır.
+- **Kimlik doğrulama:** Better Auth 1.7.31. Bütün kullanıcılar e-posta + parola, ardından e-postaya gönderilen tek kullanımlık kodla girer; oturum yalnızca kod doğrulanınca açılır. Parola hash'i Argon2id (`@node-rs/argon2`, m=19456, t=2, p=1). `app/api/auth` altında route handler yok: akışlar Server Action'lardan `auth.api.*` ile çağrılır, oturum sunucuda `getSession()` / `requireUser()` ile okunur. Oturum cookie'si production'da `__Host-auth.session_token` (`HttpOnly`, `Secure`, `SameSite=Lax`). Boşta kalma sınırı 7 gün ve yenileme yalnızca Server Action'da yapılır, sayfa render'ı yazmaz; mutlak sınır müşteride 30 gün, admin'de 12 saat. Kod başına 5 deneme; hesap başına art arda 10 yanlış kod kod adımını 15 dakika kilitler. E-posta servisi olmadığı için kod gönderimi şimdilik hata fırlatır.
 
 ### Henüz karar verilmeyenler
 
-Kimlik doğrulama kütüphanesi, ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi, rate limit altyapısı. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
+Ödeme sağlayıcısı, görsel depolama, kargo entegrasyonu, e-posta servisi, rate limit altyapısı. Bunlardan birine ihtiyaç duyan bir iş geldiğinde kendin seçme; kullanıcıya sor, kararı buraya yaz.
 
 ## Komutlar
 
@@ -143,6 +144,17 @@ src/
     ui/             # UI seti: alan bilgisi taşımayan yapı taşları (buton, form alanı, rozet, ikon vb.)
   lib/
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
+    auth.ts         # getAuth: Better Auth örneği (ilk çağrıda kurulur; e-posta + parola, e-postayla kod adımı, cookie ayarları); route handler'a bağlı değil
+    auth-cookies.ts # oturum cookie'sinin adı ve öznitelikleri; proxy.ts de kullandığı için saf
+    auth-email.ts   # tek kullanımlık giriş kodunun gönderimi; e-posta servisi olmadığı için her çağrıda hata fırlatır
+    auth-env.ts     # BETTER_AUTH_SECRET ve NEXT_PUBLIC_SITE_URL okuması; eksik ya da geçersizse hata fırlatır
+    auth-log.ts     # kimlik doğrulama log kayıtları; e-posta maskelenir, hata adı ve koduna indirgenir
+    auth-policy.ts  # kullanıcı, hesap ve oturum oluşturulurken yazılan alanlar (rol, kod adımı işareti), kayıtlı adres için sahte kullanıcı
+    auth-redirect.ts  # korunan yollar (/hesabim, /admin), giriş sayfası adresi (/giris) ve returnTo doğrulaması
+    password-hash.ts  # Argon2id ile parola hash'leme ve doğrulama
+    session.ts      # getSession ve requireUser: oturumu sunucuda okur; next/headers kullanır
+    session-policy.ts # oturum süre sınırları (boşta kalma, role göre mutlak) ve okunan oturumun kabul/ret kararı
+    user-roles.ts   # USER_ROLES ve varsayılan rol
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
     cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı; ekleme, adet okuma ve sepet okuma hatalarının log kayıtları
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
@@ -167,6 +179,7 @@ src/
       models/       # product, user, cart, order
     services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepetine ekleme, toplam adet ve satırlarıyla sepet okuma)
     validators/     # Zod şemaları; şu an product ve cart
+  proxy.ts          # /hesabim ve /admin için iyimser yönlendirme: oturum cookie'si yoksa /giris?returnTo=…; cookie'yi doğrulamaz
 ```
 
 Testler, sınadıkları dosyanın yanında aynı adla `*.test.ts` olarak durur.
@@ -235,7 +248,7 @@ Geliştirme birim testiyle yürür. Davranış ekleyen ya da değiştiren her i�
 - **Beden**: tişörtte harf bedeni (`XS`–`XXL`), çorapta numara aralığı (`36-40`, `41-45`). Liste `lib/catalog.ts` içinde kategoriye göre tutulur; tek bir sabit enum'a sıkıştırma.
 - **Cart**: misafir sepeti cookie'deki `guestId` ile, üye sepeti `userId` ile tutulur; girişte ikisi birleştirilir. Sepette fiyat saklanmaz.
 - **Order**: satır kalemleri sipariş anındaki ürün adı, varyant ve birim fiyatın **kopyasını** taşır. Ürün sonradan değişse de eski sipariş değişmez. Durumlar: `pending` → `paid` → `shipped` → `delivered`, ayrıca `cancelled` ve `refunded`. `userId` misafir siparişinde boştur.
-- **User**: `email`, `name`, `role` (`customer` | `admin`). Parola alanı yok; kimlik doğrulama kütüphanesi seçilince eklenecek.
+- **User**: `email`, `name`, `role` (`customer` | `admin`). `users` koleksiyonunu Better Auth MongoDB sürücüsüyle yazar, Mongoose doğrulaması bu yazmalarda çalışmaz; şema okumaları tiplemek için kütüphanenin alanlarını da taşır. Parola User'da değil, Argon2id hash'i olarak `accounts` koleksiyonunda durur. Oturumlar `sessions`, bekleyen giriş adımları ve kodlar `verifications`, kod adımının sayaçları `twoFactors` koleksiyonundadır; bunların Mongoose modeli yok.
 
 ### Kritik iş kuralları
 
@@ -250,7 +263,8 @@ Geliştirme birim testiyle yürür. Davranış ekleyen ya da değiştiren her i�
 
 ```
 MONGODB_URI=            # yerelde: mongodb://localhost:27017/ecommerce?replicaSet=rs0
-NEXT_PUBLIC_SITE_URL=
+NEXT_PUBLIC_SITE_URL=   # Better Auth'un taban adresi de budur
+BETTER_AUTH_SECRET=     # gizli, en az 32 karakter; ortam başına: openssl rand -base64 32
 ```
 
 `NEXT_PUBLIC_` öneki olan her şey tarayıcıya gider; gizli anahtarlara bu öneki verme.

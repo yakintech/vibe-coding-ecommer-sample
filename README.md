@@ -18,6 +18,8 @@ pnpm db:seed    # örnek ürünleri yükler
 pnpm dev        # http://localhost:3000
 ```
 
+`.env.local` içindeki boş `BETTER_AUTH_SECRET` değerini `openssl rand -base64 32` çıktısıyla doldurun.
+
 Atlas kullanacaksanız `pnpm db:up` adımını atlayın ve `.env.local` içindeki `MONGODB_URI` değerini değiştirin.
 
 ## Komutlar
