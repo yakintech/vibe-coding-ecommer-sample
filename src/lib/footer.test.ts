@@ -1,3 +1,6 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CATEGORY_LINKS } from "./category-page";
 import {
@@ -7,8 +10,35 @@ import {
   COPYRIGHT_YEAR,
   FOOTER_DESCRIPTION,
   FOOTER_LINKS,
+  LEGAL_FOOTER_LINKS,
   STORE_NAME,
 } from "./footer";
+import { LEGAL_PAGES } from "./legal-content";
+
+const STORE_APP_DIR = fileURLToPath(new URL("../app/(store)", import.meta.url));
+
+/**
+ * The page file an href lands on under `app/(store)`, or `null` if there is
+ * none. A segment matches its literal folder first, then a dynamic `[param]`
+ * folder, the way the App Router resolves it.
+ */
+function pageFileFor(href: string): string | null {
+  let dir = STORE_APP_DIR;
+  for (const segment of href.split("/").filter(Boolean)) {
+    const literal = join(dir, segment);
+    if (existsSync(literal)) {
+      dir = literal;
+      continue;
+    }
+    const dynamic = readdirSync(dir, { withFileTypes: true }).find(
+      (entry) => entry.isDirectory() && /^\[[^.\]]+\]$/.test(entry.name),
+    );
+    if (!dynamic) return null;
+    dir = join(dir, dynamic.name);
+  }
+  const file = join(dir, "page.tsx");
+  return existsSync(file) ? file : null;
+}
 
 describe("CONTACT_PATH", () => {
   it("points at the contact page address", () => {
@@ -76,6 +106,67 @@ describe("FOOTER_LINKS", () => {
 
   it("is plain serializable data", () => {
     expect(structuredClone(FOOTER_LINKS)).toEqual(FOOTER_LINKS);
+  });
+});
+
+describe("LEGAL_FOOTER_LINKS", () => {
+  it("lists the four legal pages, in order, labelled with the page title", () => {
+    expect(LEGAL_FOOTER_LINKS).toEqual([
+      { label: "KVKK Aydınlatma Metni", href: "/kvkk" },
+      { label: "Mesafeli Satış Sözleşmesi", href: "/mesafeli-satis-sozlesmesi" },
+      { label: "Ön Bilgilendirme Formu", href: "/on-bilgilendirme" },
+      { label: "İade ve Değişim Koşulları", href: "/iade-ve-degisim" },
+    ]);
+  });
+
+  it("follows the legal pages' titles and paths", () => {
+    expect(LEGAL_FOOTER_LINKS).toEqual(
+      LEGAL_PAGES.map((page) => ({ label: page.title, href: page.path })),
+    );
+  });
+
+  it("carries only a label and an href on each link", () => {
+    for (const link of LEGAL_FOOTER_LINKS) {
+      expect(Object.keys(link).sort()).toEqual(["href", "label"]);
+    }
+  });
+
+  it("is a separate group: no legal link appears among the main footer links", () => {
+    const mainHrefs = FOOTER_LINKS.map((link) => link.href);
+    for (const { href } of LEGAL_FOOTER_LINKS) {
+      expect(mainHrefs).not.toContain(href);
+    }
+  });
+
+  it("never repeats an href across both groups", () => {
+    const hrefs = [...FOOTER_LINKS, ...LEGAL_FOOTER_LINKS].map((link) => link.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+
+  it.each(LEGAL_FOOTER_LINKS.map((link) => [link.label, link.href]))(
+    "keeps the %s link a site-relative path (%s)",
+    (_label, href) => {
+      expect(href.startsWith("/")).toBe(true);
+      expect(href.startsWith("//")).toBe(false);
+      expect(href.startsWith("/\\")).toBe(false);
+      expect(href).not.toMatch(/^(https?:|mailto:|tel:)/i);
+    },
+  );
+
+  it("is plain serializable data", () => {
+    expect(structuredClone(LEGAL_FOOTER_LINKS)).toEqual(LEGAL_FOOTER_LINKS);
+  });
+});
+
+describe("footer link targets", () => {
+  it.each(
+    [...FOOTER_LINKS, ...LEGAL_FOOTER_LINKS].map((link) => [link.label, link.href]),
+  )("lands the %s link on an existing page (%s)", (_label, href) => {
+    expect(pageFileFor(href)).not.toBeNull();
+  });
+
+  it("does not resolve an address that has no page", () => {
+    expect(pageFileFor("/yok")).toBeNull();
   });
 });
 
