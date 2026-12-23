@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { productInputSchema, productSlugSchema } from "./product";
+import {
+  PRODUCT_SORTS,
+  categoryListingSchema,
+  productInputSchema,
+  productSlugSchema,
+} from "./product";
 
 const base = {
   name: "Siyah Basic Tişört",
@@ -69,5 +74,44 @@ describe("productSlugSchema", () => {
 
   it("rejects values that are not strings", () => {
     expect(productSlugSchema.safeParse({ $ne: null }).success).toBe(false);
+  });
+});
+
+describe("categoryListingSchema", () => {
+  it.each([
+    ["tshirt", "newest"],
+    ["tshirt", "price-asc"],
+    ["socks", "price-desc"],
+  ] as const)("accepts the %s category sorted %s", (category, sort) => {
+    expect(categoryListingSchema.parse({ category, sort })).toEqual({ category, sort });
+  });
+
+  it("allows exactly the three service sorts", () => {
+    expect([...PRODUCT_SORTS]).toEqual(["newest", "price-asc", "price-desc"]);
+  });
+
+  it("drops fields outside the schema", () => {
+    const parsed = categoryListingSchema.parse({
+      category: "socks",
+      sort: "newest",
+      isActive: false,
+      $where: "1",
+    });
+    expect(parsed).toEqual({ category: "socks", sort: "newest" });
+  });
+
+  it.each([
+    ["an unknown category", { category: "hats", sort: "newest" }],
+    ["the URL word instead of the category", { category: "tisort", sort: "newest" }],
+    ["an uppercase category", { category: "TSHIRT", sort: "newest" }],
+    ["an operator object as category", { category: { $ne: null }, sort: "newest" }],
+    ["a missing category", { sort: "newest" }],
+    ["an unknown sort", { category: "tshirt", sort: "popular" }],
+    ["the URL word instead of the sort", { category: "tshirt", sort: "fiyat-artan" }],
+    ["an operator object as sort", { category: "tshirt", sort: { $ne: null } }],
+    ["a sort spec object", { category: "tshirt", sort: { basePrice: 1 } }],
+    ["a missing sort", { category: "tshirt" }],
+  ])("rejects %s", (_label, input) => {
+    expect(categoryListingSchema.safeParse(input).success).toBe(false);
   });
 });

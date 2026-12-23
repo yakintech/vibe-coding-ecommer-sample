@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { CartIndicator, CartIndicatorFallback } from "@/components/store/cart-indicator";
+import { CATEGORY_LINKS } from "@/lib/category-page";
 
 export default function StoreLayout({ children }: LayoutProps<"/">) {
   return (
@@ -13,6 +14,13 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
           </Link>
           <nav aria-label="Ana menü">
             <ul className="flex items-center gap-2 sm:gap-4">
+              {CATEGORY_LINKS.map((link) => (
+                <li key={link.category}>
+                  <Link href={link.href} className={buttonClass({ variant: "ghost" })}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
               <li>
                 <Link href="/iletisim" className={buttonClass({ variant: "ghost" })}>
                   İletişim

@@ -30,7 +30,8 @@ const productSchema = new Schema(
   { timestamps: true },
 );
 
-productSchema.index({ category: 1, isActive: 1 });
+// Category listing, newest first; its prefix also serves category + isActive lookups.
+productSchema.index({ category: 1, isActive: 1, createdAt: -1 });
 // Unique across products only: MongoDB does not enforce uniqueness between
 // elements of the same array, so duplicate SKUs within one product are caught
 // by the Zod validator instead.

@@ -13,6 +13,21 @@ const SLUG_MAX_LENGTH = 120;
  */
 export const productSlugSchema = z.string().max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN);
 
+/** Orders a product list can be sorted in. Internal names; the URL uses its own words. */
+export const PRODUCT_SORTS = ["newest", "price-asc", "price-desc"] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+/**
+ * What a category listing may be asked for. Both values come from an allow
+ * list, so only a known plain string can reach the query.
+ */
+export const categoryListingSchema = z.object({
+  category: z.enum(CATEGORIES),
+  sort: z.enum(PRODUCT_SORTS),
+});
+
+export type CategoryListing = z.infer<typeof categoryListingSchema>;
+
 export const variantInputSchema = z.object({
   sku: z.string().trim().min(1),
   color: z.string().trim().min(1),
