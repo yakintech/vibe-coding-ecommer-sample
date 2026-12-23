@@ -6,6 +6,7 @@ import {
   planAddToCart,
   type AddToCartRejection,
 } from "@/lib/cart";
+import { emptyCartView, toCartView, type CartView } from "@/lib/cart-view";
 import { connectDB } from "@/lib/db/connect";
 import { CartModel } from "@/lib/db/models/cart";
 import { ProductModel } from "@/lib/db/models/product";
@@ -131,4 +132,53 @@ export async function getCartItemCount(owner: CartOwner): Promise<number> {
     .select({ _id: 0, "items.quantity": 1 })
     .lean();
   return cartItemCount(cart);
+}
+
+/** Only what `toCartView` reads, and only the first image. */
+const CART_VIEW_PRODUCT_PROJECTION = {
+  name: 1,
+  slug: 1,
+  images: { $slice: 1 },
+  basePrice: 1,
+  isActive: 1,
+  "variants.sku": 1,
+  "variants.color": 1,
+  "variants.size": 1,
+  "variants.stock": 1,
+  "variants.price": 1,
+} as const;
+
+/**
+ * The owner's cart with its lines priced from the database at read time; an
+ * empty cart when there is none. Only reads: never creates a cart. A guest id
+ * that is not shaped like one we issue is treated as "no cart" and never
+ * reaches the query.
+ *
+ * Inactive and deleted products are read too, so their lines can be shown as
+ * unavailable instead of disappearing. Product ids come from the stored cart,
+ * never from input. The result is per visitor: never call this inside
+ * `"use cache"`.
+ */
+export async function getCartView(owner: CartOwner): Promise<CartView> {
+  if (!("guestId" in owner)) {
+    throw new Error("Member carts are not implemented yet");
+  }
+
+  const parsedGuestId = guestIdSchema.safeParse(owner.guestId);
+  if (!parsedGuestId.success) return emptyCartView();
+
+  await connectDB();
+
+  const cart = await CartModel.findOne({ guestId: parsedGuestId.data })
+    .select({ _id: 0, items: 1 })
+    .lean();
+  const items = cart?.items ?? [];
+  if (items.length === 0) return emptyCartView();
+
+  const productIds = [...new Set(items.map((item) => item.productId.toString()))];
+  const products = await ProductModel.find({ _id: { $in: productIds } })
+    .select(CART_VIEW_PRODUCT_PROJECTION)
+    .lean();
+
+  return toCartView(items, products);
 }

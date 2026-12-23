@@ -25,7 +25,8 @@ type ErrorSummary = { errorName: string; errorCode?: string | number };
 export type CartLogEntry =
   | { event: "cart.add.rejected"; reason: AddToCartFailure; sku?: string }
   | ({ event: "cart.add.failed" } & ErrorSummary)
-  | ({ event: "cart.count.failed" } & ErrorSummary);
+  | ({ event: "cart.count.failed" } & ErrorSummary)
+  | ({ event: "cart.view.failed" } & ErrorSummary);
 
 /** A refused add. `sku` is given only once it has passed validation. */
 export function rejectedAddLogEntry(reason: AddToCartFailure, sku?: string): CartLogEntry {
@@ -48,6 +49,14 @@ export function failedAddLogEntry(error: unknown): CartLogEntry {
  */
 export function failedCountLogEntry(error: unknown): CartLogEntry {
   return { event: "cart.count.failed", ...summarizeError(error) };
+}
+
+/**
+ * Reading the cart for the cart page threw. Same rule as a failed add: only
+ * the error's name and code, never its message or the guest cart id.
+ */
+export function failedViewLogEntry(error: unknown): CartLogEntry {
+  return { event: "cart.view.failed", ...summarizeError(error) };
 }
 
 function summarizeError(error: unknown): ErrorSummary {
