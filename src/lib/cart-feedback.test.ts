@@ -3,11 +3,21 @@ import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE } from "@/lib/cart";
 import {
   addToCartMessage,
   CART_ERROR_MESSAGE,
+  CART_REMOVE_ERROR_MESSAGE,
+  CART_UPDATE_ERROR_MESSAGE,
   failedAddLogEntry,
   failedCountLogEntry,
+  failedRemoveLogEntry,
+  failedUpdateLogEntry,
   failedViewLogEntry,
   rejectedAddLogEntry,
+  rejectedRemoveLogEntry,
+  rejectedUpdateLogEntry,
+  removeCartLineMessage,
+  setCartLineQuantityMessage,
   type AddToCartFailure,
+  type RemoveCartLineFailure,
+  type SetCartLineQuantityFailure,
 } from "./cart-feedback";
 
 const REASONS: AddToCartFailure[] = [
@@ -291,5 +301,170 @@ describe("failedViewLogEntry", () => {
   it("is plain and serializable", () => {
     const entry = failedViewLogEntry(mongoErrorQuotingTheCart());
     expect(structuredClone(entry)).toStrictEqual(entry);
+  });
+});
+
+const UPDATE_REASONS: SetCartLineQuantityFailure[] = [
+  "invalid-input",
+  "not-in-cart",
+  "not-found",
+  "out-of-stock",
+  "insufficient-stock",
+  "line-limit-reached",
+];
+
+const REMOVE_REASONS: RemoveCartLineFailure[] = ["invalid-input", "not-in-cart"];
+
+const TURKISH_LETTER = /[çğıöşüÇĞİÖŞÜ]/;
+
+describe("setCartLineQuantityMessage", () => {
+  it.each(UPDATE_REASONS)("gives %s a Turkish customer-facing sentence, not the reason code", (reason) => {
+    const message = setCartLineQuantityMessage(reason);
+    expect(message.trim().length).toBeGreaterThan(10);
+    expect(message).not.toContain(reason);
+    expect(message).toMatch(/[.!]$/);
+    expect(message).toMatch(TURKISH_LETTER);
+  });
+
+  it("gives every reason its own message", () => {
+    const messages = UPDATE_REASONS.map((reason) => setCartLineQuantityMessage(reason));
+    expect(new Set(messages).size).toBe(UPDATE_REASONS.length);
+  });
+
+  it.each(["not-in-cart", "not-found", "out-of-stock", "insufficient-stock"] as const)(
+    "puts no number at all in the %s message",
+    (reason) => {
+      expect(numbersIn(setCartLineQuantityMessage(reason))).toEqual([]);
+    },
+  );
+
+  it.each(["invalid-input", "line-limit-reached"] as const)(
+    "names no number other than the allowed range in the %s message",
+    (reason) => {
+      for (const n of numbersIn(setCartLineQuantityMessage(reason))) {
+        expect([1, MAX_QUANTITY_PER_LINE]).toContain(n);
+      }
+    },
+  );
+
+  it("names the per-line limit when it is reached", () => {
+    expect(numbersIn(setCartLineQuantityMessage("line-limit-reached"))).toContain(
+      MAX_QUANTITY_PER_LINE,
+    );
+  });
+
+  it.each(["something-new", "", "__proto__", "constructor", "toString"])(
+    "falls back to the general update message for the unknown reason %j",
+    (reason) => {
+      expect(setCartLineQuantityMessage(reason as unknown as SetCartLineQuantityFailure)).toBe(
+        CART_UPDATE_ERROR_MESSAGE,
+      );
+    },
+  );
+});
+
+describe("removeCartLineMessage", () => {
+  it.each(REMOVE_REASONS)("gives %s a Turkish customer-facing sentence without numbers", (reason) => {
+    const message = removeCartLineMessage(reason);
+    expect(message.trim().length).toBeGreaterThan(10);
+    expect(message).not.toContain(reason);
+    expect(message).toMatch(/[.!]$/);
+    expect(message).toMatch(TURKISH_LETTER);
+    expect(numbersIn(message)).toEqual([]);
+  });
+
+  it("says the same about a missing line as a refused quantity change does", () => {
+    expect(removeCartLineMessage("not-in-cart")).toBe(setCartLineQuantityMessage("not-in-cart"));
+  });
+
+  it.each(["something-new", "", "__proto__", "constructor", "toString"])(
+    "falls back to the general removal message for the unknown reason %j",
+    (reason) => {
+      expect(removeCartLineMessage(reason as unknown as RemoveCartLineFailure)).toBe(
+        CART_REMOVE_ERROR_MESSAGE,
+      );
+    },
+  );
+});
+
+describe("CART_UPDATE_ERROR_MESSAGE and CART_REMOVE_ERROR_MESSAGE", () => {
+  it.each([
+    ["update", CART_UPDATE_ERROR_MESSAGE],
+    ["remove", CART_REMOVE_ERROR_MESSAGE],
+  ])("the %s message is a Turkish sentence with no number and no technical detail", (_label, message) => {
+    expect(message.trim().length).toBeGreaterThan(10);
+    expect(message).toMatch(TURKISH_LETTER);
+    expect(numbersIn(message)).toEqual([]);
+    expect(message).not.toMatch(/mongo|error|exception|stack|E11000/i);
+  });
+
+  it("differ from each other and from the add message", () => {
+    expect(new Set([CART_ERROR_MESSAGE, CART_UPDATE_ERROR_MESSAGE, CART_REMOVE_ERROR_MESSAGE]).size).toBe(3);
+  });
+});
+
+describe("rejectedUpdateLogEntry", () => {
+  it.each(UPDATE_REASONS)("records the reason %s and a known SKU", (reason) => {
+    expect(rejectedUpdateLogEntry(reason, SKU)).toStrictEqual({
+      event: "cart.update.rejected",
+      reason,
+      sku: SKU,
+    });
+  });
+
+  it("has no sku key when no SKU is given", () => {
+    expect(rejectedUpdateLogEntry("not-found")).toStrictEqual({
+      event: "cart.update.rejected",
+      reason: "not-found",
+    });
+  });
+
+  it("is plain and serializable", () => {
+    const entry = rejectedUpdateLogEntry("insufficient-stock", SKU);
+    expect(JSON.parse(JSON.stringify(entry))).toStrictEqual(entry);
+  });
+});
+
+describe("rejectedRemoveLogEntry", () => {
+  it.each(REMOVE_REASONS)("records only the event and the reason %s", (reason) => {
+    expect(rejectedRemoveLogEntry(reason)).toStrictEqual({ event: "cart.remove.rejected", reason });
+  });
+});
+
+describe.each([
+  ["failedUpdateLogEntry", failedUpdateLogEntry, "cart.update.failed"],
+  ["failedRemoveLogEntry", failedRemoveLogEntry, "cart.remove.failed"],
+] as const)("%s", (_name, entryFor, event) => {
+  function mongoErrorQuotingTheCart() {
+    const error = new Error(
+      `Plan executor error :: caused by :: guestId "${GUEST_ID}" mongodb://app:s3cret@db.internal:27017/ecommerce`,
+    );
+    error.name = "MongoServerError";
+    return Object.assign(error, { code: 2, keyValue: { guestId: GUEST_ID } });
+  }
+
+  it("keeps only the event, the error name and the code", () => {
+    expect(entryFor(mongoErrorQuotingTheCart())).toStrictEqual({
+      event,
+      errorName: "MongoServerError",
+      errorCode: 2,
+    });
+  });
+
+  it("leaves the message, the stack, the cart id and the connection string out", () => {
+    const logged = JSON.stringify(entryFor(mongoErrorQuotingTheCart()));
+    expect(logged).not.toContain(GUEST_ID);
+    expect(logged).not.toContain("Plan executor");
+    expect(logged).not.toContain("mongodb://");
+    expect(logged).not.toContain("s3cret");
+    expect(logged).not.toContain("cart-feedback.test");
+  });
+
+  it.each([
+    ["a string", `cart ${GUEST_ID} is broken`],
+    ["a plain object with a message", { message: `cart ${GUEST_ID} is broken` }],
+    ["null", null],
+  ])("records a thrown value that is %s as an unknown error", (_label, thrown) => {
+    expect(entryFor(thrown)).toStrictEqual({ event, errorName: "UnknownError" });
   });
 });
