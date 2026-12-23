@@ -20,6 +20,7 @@ import {
   UserIcon,
 } from "@/components/ui/icons";
 import { Price } from "@/components/ui/price";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
@@ -161,6 +162,27 @@ export default function UiKitPage() {
               error="Not en az 10 karakter olmalı."
             />
             <TextAreaField id="kit-note-disabled" label="Teslimat notu" rows={3} disabled />
+            <div>
+              <label htmlFor="kit-quantity" className="text-sm font-medium">
+                Adet
+              </label>
+              <Select id="kit-quantity" defaultValue={2} className="mt-2 w-20 tabular-nums">
+                {[1, 2, 3, 4, 5].map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="kit-sort" className="text-sm font-medium">
+                Sıralama (devre dışı)
+              </label>
+              <Select id="kit-sort" defaultValue="new" disabled className="mt-2">
+                <option value="new">En yeni</option>
+                <option value="price-asc">Fiyat (artan)</option>
+              </Select>
+            </div>
           </div>
         </Section>
 
@@ -223,6 +245,12 @@ export default function UiKitPage() {
             <Alert tone="danger" title="İşlem tamamlanamadı">
               Lütfen biraz sonra yeniden deneyin.
             </Alert>
+            {/* live={false}: the always-rendered role="status" around it announces the text. */}
+            <div role="status">
+              <Alert tone="danger" live={false}>
+                İstediğiniz adet için yeterli stok yok.
+              </Alert>
+            </div>
           </div>
         </Section>
 

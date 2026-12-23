@@ -1,3 +1,5 @@
+import { clampQuantity, MAX_QUANTITY, MIN_QUANTITY } from "@/lib/add-to-cart";
+import type { CartLineFormState } from "@/lib/cart";
 import type { CartLineStatus, CartView, CartViewLine } from "@/lib/cart-view";
 
 /** Address of the cart page. The header's cart indicator links here. */
@@ -65,4 +67,83 @@ export function cartIssuesNotice(view: Pick<CartView, "lines">): string | null {
   if (hasExcluded) parts.push("Stokta olmayan ve satışta olmayan ürünler ara toplama eklenmedi.");
   if (hasShort) parts.push("Bazı ürünlerde istediğiniz adet kadar stok yok; adetleri gözden geçirin.");
   return parts.join(" ");
+}
+
+/**
+ * Whether the line's quantity can be changed on the cart page. Lines that are
+ * out of stock or no longer sold can only be removed; an insufficient-stock
+ * line can be lowered.
+ */
+export function canChangeCartLineQuantity(status: CartLineStatus): boolean {
+  return status === "available" || status === "insufficient-stock";
+}
+
+/** The quantities the line's picker offers: `MIN_QUANTITY..MAX_QUANTITY`. */
+export function cartLineQuantityOptions(): number[] {
+  return Array.from({ length: MAX_QUANTITY - MIN_QUANTITY + 1 }, (_, index) => MIN_QUANTITY + index);
+}
+
+/**
+ * The picker's preselected quantity: the line's own, brought into the range
+ * the picker offers so a stored quantity outside it still shows a valid choice.
+ */
+export function cartLineQuantityDefault(quantity: number): number {
+  return clampQuantity(quantity);
+}
+
+/**
+ * Accessible names of a line's controls. Each starts or ends with the visible
+ * text ("Adet", "Güncelle", "Kaldır") so voice control users can say what
+ * they see, and names the product so the lines can be told apart.
+ */
+export type CartLineControlLabels = {
+  quantity: string;
+  update: string;
+  remove: string;
+};
+
+export function cartLineControlLabels(line: Pick<CartViewLine, "name">): CartLineControlLabels {
+  if (line.name === null) {
+    return {
+      quantity: "Adet",
+      update: "Adedi güncelle",
+      remove: "Satışta olmayan ürünü sepetten kaldır",
+    };
+  }
+  return {
+    quantity: `Adet, ${line.name}`,
+    update: `${line.name} adedini güncelle`,
+    remove: `${line.name} ürününü sepetten kaldır`,
+  };
+}
+
+/** Which of a line's two forms was submitted last. */
+export type CartLineSubmission = "quantity" | "remove";
+
+export type CartLineStatusMessage = { tone: "success" | "error"; text: string };
+
+export const CART_LINE_UPDATED_TEXT = "Adet güncellendi.";
+
+/**
+ * What the line says about the last submitted form's answer, or `null` when
+ * there is nothing to say: before any submission, while a request is in
+ * flight, and while the last submitted form has no answer yet. A successful
+ * removal needs no message: the line leaves the page.
+ */
+export function cartLineStatusMessage({
+  quantityState,
+  removeState,
+  last,
+  pending,
+}: {
+  quantityState: CartLineFormState;
+  removeState: CartLineFormState;
+  last: CartLineSubmission | null;
+  pending: boolean;
+}): CartLineStatusMessage | null {
+  if (pending || last === null) return null;
+  const state = last === "quantity" ? quantityState : removeState;
+  if (state === null) return null;
+  if (!state.ok) return { tone: "error", text: state.message };
+  return last === "quantity" ? { tone: "success", text: CART_LINE_UPDATED_TEXT } : null;
 }

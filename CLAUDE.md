@@ -143,10 +143,10 @@ src/
   lib/
     about-content.ts  # hakkımızda sayfasının kodda sabit metni, katalogdan türetilen sayılar ve görsel bilgisi
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
-    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
-    cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı; ekleme, adet okuma ve sepet okuma hatalarının log kayıtları
+    cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme ve adet değiştirme kararı, toplam adet; sepet satırı action'larının sonuç tipi
+    cart-feedback.ts  # sepete ekleme, adet değiştirme ve satır kaldırma reddinin Türkçe mesajları; bu işlemlerin, adet okuma ve sepet okuma hatalarının log kayıtları
     cart-indicator.ts # üst menüdeki sepet göstergesinin mantığı: rozet metni (99 üstü "99+") ve ekran okuyucu etiketi
-    cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu; CART_PATH
+    cart-page.ts    # sepet sayfasının metinleri: satır rozeti, adı/bağlantısı/varyant metni, uyarı notu; satır kontrolleri: adedi değişebilir mi, adet seçenekleri, etiketler, sonuç mesajı; CART_PATH
     cart-session.ts   # misafir sepet kimliği cookie'si (guestId): üretme, okuma, yazma; next/headers kullanır
     cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı, ara toplam
     catalog.ts      # kategoriler ve kategoriye göre bedenler
@@ -169,7 +169,7 @@ src/
     db/
       connect.ts    # connectDB
       models/       # product, user, cart, order
-    services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepetine ekleme, toplam adet ve satırlarıyla sepet okuma)
+    services/       # iş mantığı; şu an product ve cart (yalnızca misafir sepeti: ekleme, satır adedini değiştirme, satırı kaldırma, toplam adet ve satırlarıyla sepet okuma)
     validators/     # Zod şemaları; şu an product ve cart
 ```
 

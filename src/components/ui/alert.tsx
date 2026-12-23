@@ -14,6 +14,11 @@ type AlertProps = {
   tone?: AlertTone;
   title?: string;
   className?: string;
+  /**
+   * `false` drops the live role, for a message placed inside an
+   * always-rendered `role="status"` element that does the announcing.
+   */
+  live?: boolean;
   children: ReactNode;
 };
 
@@ -24,12 +29,14 @@ type AlertProps = {
  * Screen readers do not reliably read a `role="status"` region that is added
  * to the page together with its text. For a result that appears after an
  * action, keep an always-rendered `role="status"` element and change only its
- * text (see the add-to-cart status in `store/variant-picker.tsx`).
+ * text (see the add-to-cart status in `store/variant-picker.tsx`). An Alert
+ * placed inside such an element takes `live={false}` so it is not announced
+ * twice (see the line messages in `store/cart-line-controls.tsx`).
  */
-export function Alert({ tone = "info", title, className, children }: AlertProps) {
+export function Alert({ tone = "info", title, className, live = true, children }: AlertProps) {
   return (
     <div
-      role={tone === "danger" ? "alert" : "status"}
+      role={live ? (tone === "danger" ? "alert" : "status") : undefined}
       className={cn("rounded-md border px-4 py-3 text-sm", tones[tone], className)}
     >
       {title ? <p className="font-medium">{title}</p> : null}
