@@ -2,9 +2,11 @@ import type { PipelineStage } from "mongoose";
 import { SIZES_BY_CATEGORY, type Category } from "@/lib/catalog";
 import { connectDB } from "@/lib/db/connect";
 import { ProductModel } from "@/lib/db/models/product";
+import { searchNamePattern } from "@/lib/search-pattern";
 import {
   categoryListingSchema,
   productSlugSchema,
+  searchQuerySchema,
   type CategoryListing,
   type ProductSort,
 } from "@/lib/validators/product";
@@ -180,6 +182,17 @@ const SORT_STAGES: Record<ProductSort, Record<string, 1 | -1>> = {
   "price-desc": { priceFrom: -1, createdAt: -1, _id: -1 },
 };
 
+/** Only the fields `toProductSummary` reads, and only the first image. */
+const SUMMARY_PROJECTION = {
+  name: 1,
+  slug: 1,
+  category: 1,
+  images: { $slice: ["$images", 1] },
+  basePrice: 1,
+  "variants.price": 1,
+  "variants.stock": 1,
+};
+
 /**
  * Aggregation for a category listing. Takes an already parsed listing, so the
  * filter holds only allow-listed strings and `true`.
@@ -190,17 +203,7 @@ export function categoryListingPipeline(listing: CategoryListing): PipelineStage
     { $addFields: { priceFrom: PRICE_FROM } },
     { $sort: SORT_STAGES[listing.sort] },
     { $limit: CATEGORY_LISTING_LIMIT },
-    {
-      $project: {
-        name: 1,
-        slug: 1,
-        category: 1,
-        images: { $slice: ["$images", 1] },
-        basePrice: 1,
-        "variants.price": 1,
-        "variants.stock": 1,
-      },
-    },
+    { $project: SUMMARY_PROJECTION },
   ];
 }
 
@@ -221,6 +224,47 @@ export async function listActiveProductsByCategory(
 
   const products = await ProductModel.aggregate<ProductSummarySource>(
     categoryListingPipeline(parsed.data),
+  );
+
+  return products.map(toProductSummary);
+}
+
+/** Most products a search returns; there is no paging yet. */
+export const SEARCH_RESULT_LIMIT = 24;
+
+/**
+ * Aggregation for a product search. Takes text already parsed by
+ * `searchQuerySchema`; it is matched literally (escaped) and case-insensitively
+ * anywhere in the name of active products, newest first.
+ */
+export function searchProductsPipeline(query: string): PipelineStage[] {
+  return [
+    {
+      $match: {
+        isActive: true,
+        name: { $regex: searchNamePattern(query), $options: "i" },
+      },
+    },
+    { $sort: { createdAt: -1, _id: -1 } },
+    { $limit: SEARCH_RESULT_LIMIT },
+    { $project: SUMMARY_PROJECTION },
+  ];
+}
+
+/**
+ * Active products whose name contains `query`, newest first, at most
+ * `SEARCH_RESULT_LIMIT`. The text is parsed again here: anything that is not a
+ * plain 2–50 character string returns an empty list without touching the
+ * database. The search text is never logged and must not become a cache key.
+ */
+export async function searchActiveProducts(query: string): Promise<ProductSummary[]> {
+  const parsed = searchQuerySchema.safeParse(query);
+  if (!parsed.success) return [];
+
+  await connectDB();
+
+  const products = await ProductModel.aggregate<ProductSummarySource>(
+    searchProductsPipeline(parsed.data),
   );
 
   return products.map(toProductSummary);

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { connectDB, findOne, lean, aggregate } = vi.hoisted(() => ({
   connectDB: vi.fn(),
@@ -13,15 +13,22 @@ vi.mock("@/lib/db/models/product", () => ({ ProductModel: { findOne, aggregate }
 import type { Category } from "@/lib/catalog";
 import {
   CATEGORY_LISTING_LIMIT,
+  SEARCH_RESULT_LIMIT,
   categoryListingPipeline,
   getActiveProductBySlug,
   listActiveProductsByCategory,
+  searchActiveProducts,
+  searchProductsPipeline,
   toProductDetail,
   toProductSummary,
   type ProductDetailSource,
   type ProductSummarySource,
 } from "./product";
-import type { ProductSort } from "@/lib/validators/product";
+import {
+  SEARCH_QUERY_MAX_LENGTH,
+  SEARCH_QUERY_MIN_LENGTH,
+  type ProductSort,
+} from "@/lib/validators/product";
 
 const stored: ProductDetailSource = {
   _id: { toString: () => "65f000000000000000000001" },
@@ -343,7 +350,18 @@ function runPipeline(docs: Doc[], stages: readonly object[]): Doc[] {
         current = current.filter((doc) =>
           Object.entries(spec as Doc).every(([field, value]) => {
             if (value !== null && typeof value === "object") {
-              throw new Error(`$match holds a non-primitive value for ${field}`);
+              // The only operator allowed is a string $regex with the `i` option;
+              // anything else (a leaked `{ $ne: null }`, say) fails loudly.
+              const keys = Object.keys(value).sort();
+              const { $regex, $options } = value as Doc;
+              if (
+                keys.join() !== "$options,$regex" ||
+                typeof $regex !== "string" ||
+                $options !== "i"
+              ) {
+                throw new Error(`$match holds a non-primitive value for ${field}`);
+              }
+              return typeof doc[field] === "string" && new RegExp($regex, "i").test(doc[field]);
             }
             return doc[field] === value;
           }),
@@ -441,6 +459,21 @@ describe("categoryListingPipeline", () => {
       });
     },
   );
+
+  it("projects only the card fields and the first image", () => {
+    const stages = categoryListingPipeline({ category: "socks", sort: "newest" });
+    expect(stages.at(-1)).toEqual({
+      $project: {
+        name: 1,
+        slug: 1,
+        category: 1,
+        images: { $slice: ["$images", 1] },
+        basePrice: 1,
+        "variants.price": 1,
+        "variants.stock": 1,
+      },
+    });
+  });
 
   it("computes the same priceFrom in the database as the card shows", () => {
     const docs = [
@@ -622,5 +655,235 @@ describe("listActiveProductsByCategory", () => {
     expect(list).toEqual([]);
     expect(connectDB).not.toHaveBeenCalled();
     expect(aggregate).not.toHaveBeenCalled();
+  });
+});
+
+describe("searchProductsPipeline", () => {
+  it("matches the escaped text case-insensitively in the name of active products only", () => {
+    const [first] = searchProductsPipeline("çorap");
+    expect(first).toEqual({
+      $match: { isActive: true, name: { $regex: "çorap", $options: "i" } },
+    });
+  });
+
+  it("puts regex special characters into the filter escaped", () => {
+    const [first] = searchProductsPipeline(".*");
+    expect(first).toEqual({
+      $match: { isActive: true, name: { $regex: "\\.\\*", $options: "i" } },
+    });
+  });
+
+  it("sorts newest first with an _id tie-break, then limits to the server cap, then projects", () => {
+    const stages = searchProductsPipeline("basic");
+    expect(stages.map((stage) => Object.keys(stage)[0])).toEqual([
+      "$match",
+      "$sort",
+      "$limit",
+      "$project",
+    ]);
+    expect(stages[1]).toEqual({ $sort: { createdAt: -1, _id: -1 } });
+    expect(stages[2]).toEqual({ $limit: SEARCH_RESULT_LIMIT });
+  });
+
+  it("projects the same card fields as the category listing", () => {
+    const search = searchProductsPipeline("basic").at(-1);
+    const listing = categoryListingPipeline({ category: "tshirt", sort: "newest" }).at(-1);
+    expect(search).toEqual(listing);
+  });
+});
+
+describe("searchActiveProducts", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    idCounter = 0;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("lists active products whose name contains the word, newest first", async () => {
+    useDatabase([
+      storedProduct({ name: "Siyah Basic Tişört" }),
+      storedProduct({ name: "Çizgili Çorap", description: "basic bir çorap" }),
+      storedProduct({ name: "Pasif Basic Tişört", isActive: false }),
+      storedProduct({ name: "BASIC Çorap", category: "socks", variants: [{ size: "36-40", stock: 2 }] }),
+      storedProduct({ name: "Beyaz basic" }),
+    ]);
+
+    const list = await searchActiveProducts("basic");
+
+    expect(connectDB).toHaveBeenCalledOnce();
+    expect(aggregate).toHaveBeenCalledOnce();
+    expect(aggregate).toHaveBeenCalledWith([
+      // The i in "basic" also finds the Turkish capital İ.
+      { $match: { isActive: true, name: { $regex: "bas[iİ]c", $options: "i" } } },
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $limit: SEARCH_RESULT_LIMIT },
+      {
+        $project: {
+          name: 1,
+          slug: 1,
+          category: 1,
+          images: { $slice: ["$images", 1] },
+          basePrice: 1,
+          "variants.price": 1,
+          "variants.stock": 1,
+        },
+      },
+    ]);
+    expect(list.map((product) => product.name)).toEqual([
+      "Beyaz basic",
+      "BASIC Çorap",
+      "Siyah Basic Tişört",
+    ]);
+  });
+
+  it("queries with the trimmed text", async () => {
+    useDatabase([]);
+    await searchActiveProducts("   basic \t");
+    expect(aggregate).toHaveBeenCalledWith(searchProductsPipeline("basic"));
+  });
+
+  it("does not return every product for .*", async () => {
+    useDatabase([
+      storedProduct({ name: "Siyah Basic Tişört" }),
+      storedProduct({ name: "Çizgili Çorap" }),
+    ]);
+
+    expect(await searchActiveProducts(".*")).toEqual([]);
+    expect(aggregate).toHaveBeenCalledWith(searchProductsPipeline(".*"));
+  });
+
+  it.each([
+    ["an opening parenthesis", "((", "Tişört ((Özel)"],
+    ["dot star", ".*", "Seri .* Tişört"],
+    ["a bracket", "[4", "Çorap [41-45]"],
+    ["a backslash", "a\\b", "Tişört a\\b"],
+    ["a dollar sign", "$ne", "Kampanya $ne"],
+  ])("finds %s as plain text in a name", async (_label, query, name) => {
+    useDatabase([storedProduct({ name }), storedProduct({ name: "Siyah Basic Tişört" })]);
+
+    const list = await searchActiveProducts(query);
+
+    expect(list.map((product) => product.name)).toEqual([name]);
+  });
+
+  it.each([
+    ["İnce", "ince tişört"],
+    ["ince", "İNCE TİŞÖRT"],
+    ["kırmızı", "KIRMIZI ÇORAP"],
+    ["KIRMIZI", "kırmızı çorap"],
+  ])("finds Turkish i letters across case: %j finds %j", async (query, name) => {
+    useDatabase([storedProduct({ name })]);
+    expect((await searchActiveProducts(query)).map((product) => product.name)).toEqual([name]);
+  });
+
+  it("returns at most the server cap, keeping the newest", async () => {
+    const oldest = storedProduct({ name: "En eski Basic" });
+    const others = Array.from({ length: SEARCH_RESULT_LIMIT }, (_, index) =>
+      storedProduct({ name: `Basic ${index}` }),
+    );
+    useDatabase([oldest, ...others]);
+
+    const list = await searchActiveProducts("basic");
+
+    expect(list).toHaveLength(SEARCH_RESULT_LIMIT);
+    expect(list.map((product) => product.name)).not.toContain("En eski Basic");
+  });
+
+  it("breaks createdAt ties by _id so the order is stable", async () => {
+    const createdAt = new Date(Date.UTC(2026, 5, 1));
+    useDatabase([
+      storedProduct({ name: "Basic A", createdAt }),
+      storedProduct({ name: "Basic B", createdAt }),
+    ]);
+
+    const list = await searchActiveProducts("basic");
+
+    expect(list.map((product) => product.name)).toEqual(["Basic B", "Basic A"]);
+  });
+
+  it("returns plain card DTOs without stock counts, descriptions or internal fields", async () => {
+    useDatabase([
+      storedProduct({
+        name: "Basic Çorap",
+        category: "socks",
+        images: ["https://cdn.example.test/1.jpg", "https://cdn.example.test/2.jpg"],
+        basePrice: 19990,
+        variants: [
+          { sku: "SC-1", color: "Siyah", size: "36-40", stock: 0, price: 0 },
+          { sku: "SC-2", color: "Siyah", size: "41-45", stock: 9 },
+        ],
+      }),
+    ]);
+
+    const [card] = await searchActiveProducts("basic");
+
+    expect(card).toEqual({
+      id: "65f000000000000000000001",
+      name: "Basic Çorap",
+      slug: "urun-1",
+      category: "socks",
+      image: "https://cdn.example.test/1.jpg",
+      priceFrom: 0,
+      inStock: true,
+    });
+    expect(typeof card.id).toBe("string");
+    expect(structuredClone(card)).toEqual(card);
+  });
+
+  it("returns an empty list when nothing matches", async () => {
+    useDatabase([storedProduct({ name: "Çizgili Çorap" })]);
+    expect(await searchActiveProducts("basic")).toEqual([]);
+    expect(connectDB).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["an empty string", ""],
+    ["only whitespace", "     "],
+    ["one character", "a".repeat(SEARCH_QUERY_MIN_LENGTH - 1)],
+    ["one character with spaces around it", "  ı  "],
+    ["one character over the limit", "a".repeat(SEARCH_QUERY_MAX_LENGTH + 1)],
+    ["very long text", "a".repeat(10_000)],
+    ["a NUL byte", "ba\u0000sic"],
+    ["a line break", "basic\ntişört"],
+    ["an array from a repeated ?q=", ["basic", "tişört"]],
+    ["an operator object", { $ne: null }],
+    ["a regex operator object", { $regex: ".*" }],
+    ["a number", 42],
+    ["null", null],
+    ["undefined", undefined],
+  ])("returns an empty list without touching the database for %s", async (_label, query) => {
+    const list = await searchActiveProducts(query as unknown as string);
+    expect(list).toEqual([]);
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(aggregate).not.toHaveBeenCalled();
+  });
+
+  it("passes a database error on instead of reporting no results", async () => {
+    const failure = new Error("connection lost");
+    aggregate.mockRejectedValue(failure);
+
+    await expect(searchActiveProducts("basic")).rejects.toBe(failure);
+  });
+
+  it("does not log the search text", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => undefined),
+    );
+    const text = "gizliarama";
+
+    useDatabase([storedProduct({ name: "Gizliarama Tişört" })]);
+    await searchActiveProducts(text);
+    await searchActiveProducts("x");
+    aggregate.mockRejectedValue(new Error("connection lost"));
+    await searchActiveProducts(text).catch(() => undefined);
+
+    for (const spy of spies) {
+      for (const call of spy.mock.calls) {
+        expect(JSON.stringify(call)).not.toContain(text);
+      }
+    }
   });
 });

@@ -32,6 +32,12 @@ const productSchema = new Schema(
 
 // Category listing, newest first; its prefix also serves category + isActive lookups.
 productSchema.index({ category: 1, isActive: 1, createdAt: -1 });
+// Search: active products newest first, ties by `_id` (the search sort). A
+// substring, case-insensitive name regex cannot seek in an index, but with
+// `name` in the key it is checked on index entries, so only matching products
+// are fetched and the results come out in index order without a sort stage.
+// Its prefix also serves `listActiveProducts`.
+productSchema.index({ isActive: 1, createdAt: -1, _id: -1, name: 1 });
 // Unique across products only: MongoDB does not enforce uniqueness between
 // elements of the same array, so duplicate SKUs within one product are caught
 // by the Zod validator instead.
