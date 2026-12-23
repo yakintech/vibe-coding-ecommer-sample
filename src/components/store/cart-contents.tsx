@@ -5,11 +5,16 @@ import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Price } from "@/components/ui/price";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CartLineControls } from "@/components/store/cart-line-controls";
 import {
+  canChangeCartLineQuantity,
   cartIssuesNotice,
   cartItemCountText,
   cartLineBadge,
+  cartLineControlLabels,
   cartLineHref,
+  cartLineQuantityDefault,
+  cartLineQuantityOptions,
   cartLineTitle,
   cartLineVariantText,
 } from "@/lib/cart-page";
@@ -86,6 +91,7 @@ function CartLine({ line }: { line: CartViewLine }) {
   const href = cartLineHref(line);
   const variantText = cartLineVariantText(line);
   const badge = cartLineBadge(line.status);
+  const quantityEditable = canChangeCartLineQuantity(line.status);
 
   return (
     <article className="flex gap-4 py-6">
@@ -111,10 +117,13 @@ function CartLine({ line }: { line: CartViewLine }) {
           </Badge>
         ) : null}
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm leading-6 sm:grid-cols-3">
-          <div>
-            <dt className="text-muted">Adet</dt>
-            <dd className="tabular-nums">{line.quantity}</dd>
-          </div>
+          {/* An editable quantity is shown in its picker below instead. */}
+          {!quantityEditable ? (
+            <div>
+              <dt className="text-muted">Adet</dt>
+              <dd className="tabular-nums">{line.quantity}</dd>
+            </div>
+          ) : null}
           {line.unitPrice !== null ? (
             <div>
               <dt className="text-muted">Birim fiyat</dt>
@@ -132,6 +141,12 @@ function CartLine({ line }: { line: CartViewLine }) {
             </div>
           ) : null}
         </dl>
+        <CartLineControls
+          sku={line.sku}
+          quantity={quantityEditable ? cartLineQuantityDefault(line.quantity) : null}
+          quantityOptions={cartLineQuantityOptions()}
+          labels={cartLineControlLabels(line)}
+        />
       </div>
     </article>
   );
@@ -153,6 +168,8 @@ export function CartContentsSkeleton() {
                 <Skeleton className="h-4 w-1/3 rounded-md" />
               </div>
               <Skeleton className="mt-3 h-12 w-full max-w-sm rounded-md" />
+              {/* The quantity picker ("Adet" label above an h-11 control) and "Kaldır". */}
+              <Skeleton className="mt-3 h-17 w-full rounded-md" />
             </div>
           </li>
         ))}
