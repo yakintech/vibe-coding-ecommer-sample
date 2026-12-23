@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cartItemCount,
+  checkLineQuantity,
   countCartItems,
   maxLineQuantity,
   MAX_CART_LINES,
@@ -143,5 +144,67 @@ describe("cartItemCount", () => {
     });
     expect(Number.isSafeInteger(total)).toBe(true);
     expect(total).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("checkLineQuantity", () => {
+  it.each([
+    ["one unit with plenty of stock", 1, 20],
+    ["the per-line limit with plenty of stock", MAX_QUANTITY_PER_LINE, 200],
+    ["a quantity equal to the stock", 3, 3],
+  ])("allows %s", (_label, quantity, stock) => {
+    expect(checkLineQuantity(quantity, stock)).toEqual({ ok: true });
+  });
+
+  it("refuses a quantity one above the stock", () => {
+    expect(checkLineQuantity(4, 3)).toEqual({ ok: false, reason: "insufficient-stock" });
+  });
+
+  it("allows lowering a line that is above the stock once the new quantity fits", () => {
+    // The line held 7 while only 3 are left: the new quantity replaces the old one.
+    expect(checkLineQuantity(2, 3)).toEqual({ ok: true });
+  });
+
+  it.each([
+    ["no stock", 0],
+    ["a negative stock", -2],
+    ["a stock that is not a number", Number.NaN],
+  ])("treats %s as out of stock", (_label, stock) => {
+    expect(checkLineQuantity(1, stock)).toEqual({ ok: false, reason: "out-of-stock" });
+  });
+
+  it("reports the per-line limit rather than stock when both are exceeded", () => {
+    expect(checkLineQuantity(MAX_QUANTITY_PER_LINE + 1, 3)).toEqual({
+      ok: false,
+      reason: "line-limit-reached",
+    });
+  });
+
+  it("reports the per-line limit one above it even with plenty of stock", () => {
+    expect(checkLineQuantity(MAX_QUANTITY_PER_LINE + 1, 200)).toEqual({
+      ok: false,
+      reason: "line-limit-reached",
+    });
+  });
+
+  it.each([
+    ["zero", 0],
+    ["a negative quantity", -1],
+    ["a fractional quantity", 1.5],
+    ["NaN", Number.NaN],
+    ["Infinity", Infinity],
+  ])("refuses %s as invalid input", (_label, quantity) => {
+    expect(checkLineQuantity(quantity, 20)).toEqual({ ok: false, reason: "invalid-input" });
+  });
+
+  it("carries no stock count in any answer", () => {
+    for (const [quantity, stock] of [
+      [1, 0],
+      [4, 3],
+      [11, 3],
+      [0, 3],
+    ]) {
+      expect(Object.keys(checkLineQuantity(quantity, stock)).sort()).toEqual(["ok", "reason"]);
+    }
   });
 });

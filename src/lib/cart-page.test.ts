@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { MAX_QUANTITY_PER_LINE, type CartLineFormState } from "./cart";
 import type { CartLineStatus, CartViewLine } from "./cart-view";
 import {
+  canChangeCartLineQuantity,
+  CART_LINE_UPDATED_TEXT,
   CART_PATH,
+  cartLineControlLabels,
+  cartLineQuantityDefault,
+  cartLineQuantityOptions,
+  cartLineStatusMessage,
   cartIssuesNotice,
   cartItemCountText,
   cartLineBadge,
@@ -151,5 +158,198 @@ describe("cartIssuesNotice", () => {
     const notice = cartIssuesNotice(withStatuses("out-of-stock", "insufficient-stock"));
     expect(notice).toMatch(/ara toplama eklenmedi/i);
     expect(notice).toMatch(/adet kadar stok yok/i);
+  });
+});
+
+describe("canChangeCartLineQuantity", () => {
+  it.each([
+    ["available", true],
+    ["insufficient-stock", true],
+    ["out-of-stock", false],
+    ["unavailable", false],
+  ] as const)("is %s -> %s", (status, editable) => {
+    expect(canChangeCartLineQuantity(status)).toBe(editable);
+  });
+});
+
+describe("cartLineQuantityOptions", () => {
+  it("offers every whole quantity from 1 to the per-line limit, in order", () => {
+    expect(cartLineQuantityOptions()).toStrictEqual(
+      Array.from({ length: MAX_QUANTITY_PER_LINE }, (_, index) => index + 1),
+    );
+    expect(cartLineQuantityOptions()).toStrictEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});
+
+describe("cartLineQuantityDefault", () => {
+  it.each([
+    ["one", 1, 1],
+    ["a quantity inside the range", 4, 4],
+    ["the per-line limit", MAX_QUANTITY_PER_LINE, MAX_QUANTITY_PER_LINE],
+    ["one above the per-line limit", MAX_QUANTITY_PER_LINE + 1, MAX_QUANTITY_PER_LINE],
+    ["a far larger quantity", 500, MAX_QUANTITY_PER_LINE],
+    ["zero", 0, 1],
+    ["a negative quantity", -3, 1],
+    ["NaN", Number.NaN, 1],
+    ["Infinity", Infinity, 1],
+    ["a decimal, cut to the whole part", 3.9, 3],
+    ["a decimal below one", 0.5, 1],
+  ])("shows %s as a quantity the picker offers", (_label, quantity, shown) => {
+    expect(cartLineQuantityDefault(quantity)).toBe(shown);
+    expect(cartLineQuantityOptions()).toContain(cartLineQuantityDefault(quantity));
+  });
+});
+
+describe("cartLineControlLabels", () => {
+  it("names the product in every control's label", () => {
+    expect(cartLineControlLabels({ name: "Basic Tişört" })).toStrictEqual({
+      quantity: "Adet, Basic Tişört",
+      update: "Basic Tişört adedini güncelle",
+      remove: "Basic Tişört ürününü sepetten kaldır",
+    });
+  });
+
+  it("keeps Turkish letters in a socks name as they are", () => {
+    expect(cartLineControlLabels({ name: "Çizgili Şık Çorap" })).toStrictEqual({
+      quantity: "Adet, Çizgili Şık Çorap",
+      update: "Çizgili Şık Çorap adedini güncelle",
+      remove: "Çizgili Şık Çorap ürününü sepetten kaldır",
+    });
+  });
+
+  it("uses general labels for a line whose product is gone", () => {
+    expect(cartLineControlLabels({ name: null })).toStrictEqual({
+      quantity: "Adet",
+      update: "Adedi güncelle",
+      remove: "Satışta olmayan ürünü sepetten kaldır",
+    });
+  });
+});
+
+describe("cartLineStatusMessage", () => {
+  const failed = (message: string): CartLineFormState => ({ ok: false, message });
+  const succeeded: CartLineFormState = { ok: true, itemCount: 3 };
+
+  it("says nothing before any form was submitted", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: null,
+        removeState: null,
+        last: null,
+        pending: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("says nothing before any submission even if a state is present", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: failed("Hata."),
+        removeState: failed("Hata."),
+        last: null,
+        pending: false,
+      }),
+    ).toBeNull();
+  });
+
+  it.each(["quantity", "remove"] as const)(
+    "says nothing while a request is in flight after a %s submission, even over an old answer",
+    (last) => {
+      expect(
+        cartLineStatusMessage({
+          quantityState: failed("Eski hata."),
+          removeState: failed("Eski hata."),
+          last,
+          pending: true,
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it.each(["quantity", "remove"] as const)(
+    "says nothing when the last submitted %s form has no answer yet",
+    (last) => {
+      expect(
+        cartLineStatusMessage({ quantityState: null, removeState: null, last, pending: false }),
+      ).toBeNull();
+    },
+  );
+
+  it("shows the quantity action's message as an error when the quantity change was refused", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: failed("İstediğiniz adet için yeterli stok yok."),
+        removeState: null,
+        last: "quantity",
+        pending: false,
+      }),
+    ).toStrictEqual({ tone: "error", text: "İstediğiniz adet için yeterli stok yok." });
+  });
+
+  it("confirms a successful quantity change", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: succeeded,
+        removeState: null,
+        last: "quantity",
+        pending: false,
+      }),
+    ).toStrictEqual({ tone: "success", text: "Adet güncellendi." });
+    expect(CART_LINE_UPDATED_TEXT).toBe("Adet güncellendi.");
+  });
+
+  it("shows the removal action's message as an error when the removal was refused", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: null,
+        removeState: failed("Ürün sepetten çıkarılamadı."),
+        last: "remove",
+        pending: false,
+      }),
+    ).toStrictEqual({ tone: "error", text: "Ürün sepetten çıkarılamadı." });
+  });
+
+  it("says nothing after a successful removal", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: null,
+        removeState: succeeded,
+        last: "remove",
+        pending: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("shows the removal's refusal, not an earlier quantity success, when removal was submitted last", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: succeeded,
+        removeState: failed("Kaldırılamadı."),
+        last: "remove",
+        pending: false,
+      }),
+    ).toStrictEqual({ tone: "error", text: "Kaldırılamadı." });
+  });
+
+  it("shows the quantity success, not an earlier removal refusal, when quantity was submitted last", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: succeeded,
+        removeState: failed("Kaldırılamadı."),
+        last: "quantity",
+        pending: false,
+      }),
+    ).toStrictEqual({ tone: "success", text: CART_LINE_UPDATED_TEXT });
+  });
+
+  it("says nothing after a successful removal even if an earlier quantity change failed", () => {
+    expect(
+      cartLineStatusMessage({
+        quantityState: failed("Eski hata."),
+        removeState: succeeded,
+        last: "remove",
+        pending: false,
+      }),
+    ).toBeNull();
   });
 });
