@@ -1,0 +1,32 @@
+import { CATEGORY_LINKS } from "@/lib/category-page";
+
+/** Address of the contact page (`app/(store)/iletisim`). */
+export const CONTACT_PATH = "/iletisim";
+
+export type FooterLink = {
+  label: string;
+  href: string;
+};
+
+/**
+ * Links in the storefront footer, in display order. Only pages that exist are
+ * listed, so no link lands on a 404; legal pages join the list once they are
+ * written. Category links come from the top menu's list, so both stay in step.
+ */
+export const FOOTER_LINKS: readonly FooterLink[] = [
+  { label: "Ana sayfa", href: "/" },
+  ...CATEGORY_LINKS.map((link) => ({ label: link.label, href: link.href })),
+  { label: "İletişim", href: CONTACT_PATH },
+];
+
+export const STORE_NAME = "Tişört & Çorap Mağazası";
+
+export const FOOTER_DESCRIPTION = "Tişört ve çorap modelleri.";
+
+/**
+ * Fixed copyright year. Not computed from the current date: a request-time
+ * date would take the footer out of the static shell under Cache Components.
+ */
+export const COPYRIGHT_YEAR = 2026;
+
+export const COPYRIGHT_TEXT = `© ${COPYRIGHT_YEAR} ${STORE_NAME}`;
