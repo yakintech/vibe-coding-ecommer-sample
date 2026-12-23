@@ -149,6 +149,7 @@ src/
     cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı, ara toplam
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     category-page.ts  # kategori sayfasının mantığı: adres kelimesi -> kategori eşlemesi, menü bağlantıları, sirala parametresinin izin listesi
+    footer.ts       # vitrin footer'ının sabitleri: mağaza adı, kısa açıklama, sabit yıllı telif satırı, bağlantılar (yalnızca var olan sayfalar); CONTACT_PATH
     home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
     home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
     money.ts        # formatPrice (kuruş -> "₺199,90")
