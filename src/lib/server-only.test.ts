@@ -118,9 +118,17 @@ describe("server-only boundary", () => {
   it("finds the lib modules that use next/headers or next/server by scanning lib", () => {
     const found = nextServerApiModules.map(label);
     expect(found).toEqual(
-      expect.arrayContaining(["lib/cart-session.ts", "lib/visitor-cart.ts"]),
+      expect.arrayContaining(["lib/cart-session.ts", "lib/visitor-cart.ts", "lib/session.ts"]),
     );
   });
+
+  it.each(["auth.ts", "auth-env.ts"])(
+    "lib/%s reads the auth secret and starts with import \"server-only\"",
+    (file) => {
+      const first = stripLeadingTrivia(read(join(LIB_DIR, file)));
+      expect(first).toMatch(SERVER_ONLY_FIRST);
+    },
+  );
 
   it.each(serverFolderModules.map((file) => [label(file), file]))(
     "%s starts with import \"server-only\"",
