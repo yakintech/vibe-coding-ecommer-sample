@@ -125,10 +125,11 @@ Yazmadığın bulgular olduğu gibi kalır; görmezden gelmek için bir şey yap
 ## Klasör yapısı
 
 ```
+public/images/      # statik görseller; şu an about (hakkımızda sayfasının görseli, next/image ile)
 scripts/seed.ts     # örnek veri
 src/
   app/
-    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; adet değiştirme yok) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
+    (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama), ara (ürün adında arama; formu üst menüde de durur), sepet (misafir sepetinin satırları, uyarıları ve ara toplamı; adet değiştirme yok), iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu) ve hakkimizda (kodda sabit metin ve görselle statik sayfa)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
       error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
@@ -140,6 +141,7 @@ src/
     store/          # vitrin bileşenleri
     ui/             # UI seti: alan bilgisi taşımayan yapı taşları (buton, form alanı, rozet, ikon vb.)
   lib/
+    about-content.ts  # hakkımızda sayfasının kodda sabit metni, katalogdan türetilen sayılar ve görsel bilgisi
     add-to-cart.ts  # ürün sayfasındaki "Sepete ekle" formunun mantığı: adet alanı, buton durumu, sonuç mesajı
     cart.ts         # sepet sınırları (satır başına adet, satır sayısı, misafir sepeti ömrü), ekleme kararı ve toplam adet
     cart-feedback.ts  # sepete ekleme reddinin Türkçe mesajı; ekleme, adet okuma ve sepet okuma hatalarının log kayıtları
@@ -149,10 +151,11 @@ src/
     cart-view.ts    # toCartView: sepet satırlarını veritabanındaki ürünlerden fiyatlar; satır durumu (stokta yok, satışta değil vb.), satır toplamı, ara toplam
     catalog.ts      # kategoriler ve kategoriye göre bedenler
     category-page.ts  # kategori sayfasının mantığı: adres kelimesi -> kategori eşlemesi, menü bağlantıları, sirala parametresinin izin listesi
-    footer.ts       # vitrin footer'ının sabitleri: mağaza adı, kısa açıklama, sabit yıllı telif satırı, bağlantılar (yalnızca var olan sayfalar); CONTACT_PATH
+    footer.ts       # vitrin footer'ının sabitleri: mağaza adı, kısa açıklama, sabit yıllı telif satırı, bağlantılar (yalnızca var olan sayfalar); CONTACT_PATH, ABOUT_PATH
     home-carousel.ts  # ana sayfa carousel'i: kodda sabit slayt listesi (görselsiz, bağlantısız), slayt geçişi, otomatik ilerleme kararı
     home-carousel-view.ts  # carousel'in nokta grubu etiketi ve aria-live kipi
     money.ts        # formatPrice (kuruş -> "₺199,90")
+    nav-link.ts     # isCurrentPage: üst menü bağlantısının aria-current kararı (tam eşleşme, sondaki / yok sayılır)
     slug.ts         # slugify (Türkçe karakter dönüşümü)
     seo.ts          # toMetaDescription
     search-page.ts  # arama sayfasının mantığı: q parametresinin okunması, reddedilen aramanın Türkçe uyarısı, kutuya geri yazılan metin
