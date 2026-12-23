@@ -107,9 +107,11 @@ describe("server-only boundary", () => {
         "lib/db/models/cart.ts",
         "lib/db/models/order.ts",
         "lib/db/models/product.ts",
+        "lib/db/models/rate-limit.ts",
         "lib/db/models/user.ts",
         "lib/services/cart.ts",
         "lib/services/product.ts",
+        "lib/services/rate-limit.ts",
       ]),
     );
     expect(found.some((file) => file.endsWith(".test.ts"))).toBe(false);
@@ -118,7 +120,7 @@ describe("server-only boundary", () => {
   it("finds the lib modules that use next/headers or next/server by scanning lib", () => {
     const found = nextServerApiModules.map(label);
     expect(found).toEqual(
-      expect.arrayContaining(["lib/cart-session.ts", "lib/visitor-cart.ts"]),
+      expect.arrayContaining(["lib/cart-rate-limit.ts", "lib/cart-session.ts", "lib/visitor-cart.ts"]),
     );
   });
 
