@@ -1,0 +1,68 @@
+import type { CartLineStatus, CartView, CartViewLine } from "@/lib/cart-view";
+
+/** Address of the cart page. The header's cart indicator links here. */
+export const CART_PATH = "/sepet";
+
+/** Shown in place of the name of a product that no longer exists. */
+export const MISSING_PRODUCT_NAME = "Bu ürün artık satışta değil";
+
+/** Tones a cart line badge can take; each is a `Badge` tone. */
+export type CartLineBadgeTone = "warning" | "danger" | "neutral";
+
+export type CartLineBadge = { label: string; tone: CartLineBadgeTone };
+
+/** The badge a line carries for its status, or `null` for a line that can be bought as it is. */
+export function cartLineBadge(status: CartLineStatus): CartLineBadge | null {
+  switch (status) {
+    case "insufficient-stock":
+      return { label: "Stokta yeterli adet yok", tone: "warning" };
+    case "out-of-stock":
+      return { label: "Stokta yok", tone: "danger" };
+    case "unavailable":
+      return { label: "Satışta değil", tone: "neutral" };
+    default:
+      return null;
+  }
+}
+
+/** The line's product name, or the fallback text when the product is gone. */
+export function cartLineTitle(line: Pick<CartViewLine, "name">): string {
+  return line.name ?? MISSING_PRODUCT_NAME;
+}
+
+/** Link to the product page, or `null` when the product is not on sale (its page is a 404). */
+export function cartLineHref(line: Pick<CartViewLine, "slug">): string | null {
+  return line.slug === null ? null : `/urun/${encodeURIComponent(line.slug)}`;
+}
+
+/** "Renk: Siyah · Beden: M", leaving out whichever is unknown; `null` when both are. */
+export function cartLineVariantText(line: Pick<CartViewLine, "color" | "size">): string | null {
+  const parts: string[] = [];
+  if (line.color !== null) parts.push(`Renk: ${line.color}`);
+  if (line.size !== null) parts.push(`Beden: ${line.size}`);
+  return parts.length === 0 ? null : parts.join(" · ");
+}
+
+/** "3 ürün": every unit in the cart. */
+export function cartItemCountText(itemCount: number): string {
+  return `${itemCount} ürün`;
+}
+
+/**
+ * The summary's notice about lines that need attention, or `null` when there
+ * are none. It only says what is true of this cart: out-of-stock and
+ * unavailable lines are left out of the subtotal, while insufficient-stock
+ * lines are counted at their quantity.
+ */
+export function cartIssuesNotice(view: Pick<CartView, "lines">): string | null {
+  const hasExcluded = view.lines.some(
+    (line) => line.status === "out-of-stock" || line.status === "unavailable",
+  );
+  const hasShort = view.lines.some((line) => line.status === "insufficient-stock");
+  if (!hasExcluded && !hasShort) return null;
+
+  const parts = ["Sepetinizde ilgilenmeniz gereken ürünler var."];
+  if (hasExcluded) parts.push("Stokta olmayan ve satışta olmayan ürünler ara toplama eklenmedi.");
+  if (hasShort) parts.push("Bazı ürünlerde istediğiniz adet kadar stok yok; adetleri gözden geçirin.");
+  return parts.join(" ");
+}
