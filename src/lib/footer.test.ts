@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CATEGORY_LINKS } from "./category-page";
 import {
+  ABOUT_PATH,
   CONTACT_PATH,
   COPYRIGHT_TEXT,
   COPYRIGHT_YEAR,
@@ -15,12 +16,19 @@ describe("CONTACT_PATH", () => {
   });
 });
 
+describe("ABOUT_PATH", () => {
+  it("points at the about page address", () => {
+    expect(ABOUT_PATH).toBe("/hakkimizda");
+  });
+});
+
 describe("FOOTER_LINKS", () => {
   it("lists exactly the existing pages, in display order", () => {
     expect(FOOTER_LINKS).toEqual([
       { label: "Ana sayfa", href: "/" },
       { label: "Tişört", href: "/kategori/tisort" },
       { label: "Çorap", href: "/kategori/corap" },
+      { label: "Hakkımızda", href: "/hakkimizda" },
       { label: "İletişim", href: "/iletisim" },
     ]);
   });
@@ -36,6 +44,10 @@ describe("FOOTER_LINKS", () => {
     expect(categoryLinks).toEqual(
       CATEGORY_LINKS.map((link) => ({ label: link.label, href: link.href })),
     );
+  });
+
+  it("links the about entry to the about page path, right before contact", () => {
+    expect(FOOTER_LINKS.at(-2)).toEqual({ label: "Hakkımızda", href: ABOUT_PATH });
   });
 
   it("links the contact entry to the contact page path", () => {

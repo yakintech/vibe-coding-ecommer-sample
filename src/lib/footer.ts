@@ -3,6 +3,9 @@ import { CATEGORY_LINKS } from "@/lib/category-page";
 /** Address of the contact page (`app/(store)/iletisim`). */
 export const CONTACT_PATH = "/iletisim";
 
+/** Address of the about page (`app/(store)/hakkimizda`). */
+export const ABOUT_PATH = "/hakkimizda";
+
 export type FooterLink = {
   label: string;
   href: string;
@@ -16,6 +19,7 @@ export type FooterLink = {
 export const FOOTER_LINKS: readonly FooterLink[] = [
   { label: "Ana sayfa", href: "/" },
   ...CATEGORY_LINKS.map((link) => ({ label: link.label, href: link.href })),
+  { label: "Hakkımızda", href: ABOUT_PATH },
   { label: "İletişim", href: CONTACT_PATH },
 ];
 
