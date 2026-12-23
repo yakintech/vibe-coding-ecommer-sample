@@ -1,10 +1,15 @@
 import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE } from "@/lib/cart";
+import type { RateLimitClient } from "@/lib/rate-limit";
 import type { AddToCartResult } from "@/lib/services/cart";
 
 export type AddToCartFailure = Extract<AddToCartResult, { ok: false }>["reason"];
 
 /** Shown when something unexpected fails. Says nothing about the cause. */
 export const CART_ERROR_MESSAGE = "Ürün sepete eklenemedi. Lütfen daha sonra tekrar deneyin.";
+
+/** Shown when the visitor has added too often in a short time. Says nothing about the limit. */
+export const CART_RATE_LIMITED_MESSAGE =
+  "Çok fazla istek gönderildi. Lütfen biraz sonra tekrar deneyin.";
 
 const MESSAGES: Record<AddToCartFailure, string> = {
   "invalid-input": "Geçersiz istek. Lütfen ürünü ve adedi yeniden seçin.",
@@ -25,6 +30,8 @@ type ErrorSummary = { errorName: string; errorCode?: string | number };
 export type CartLogEntry =
   | { event: "cart.add.rejected"; reason: AddToCartFailure; sku?: string }
   | ({ event: "cart.add.failed" } & ErrorSummary)
+  | { event: "cart.add.rate_limited"; client: RateLimitClient["kind"] }
+  | ({ event: "cart.add.rate_limit_failed" } & ErrorSummary)
   | ({ event: "cart.count.failed" } & ErrorSummary)
   | ({ event: "cart.view.failed" } & ErrorSummary);
 
@@ -41,6 +48,23 @@ export function rejectedAddLogEntry(reason: AddToCartFailure, sku?: string): Car
  */
 export function failedAddLogEntry(error: unknown): CartLogEntry {
   return { event: "cart.add.failed", ...summarizeError(error) };
+}
+
+/**
+ * An add refused by the rate limit. Only the kind of bucket is kept (`ip`,
+ * `unknown` or `local`): never the IP, its hash, the guest cart id or the SKU.
+ * A rise in `unknown` means the client IP header stopped arriving.
+ */
+export function rateLimitedAddLogEntry(client: RateLimitClient): CartLogEntry {
+  return { event: "cart.add.rate_limited", client: client.kind };
+}
+
+/**
+ * Counting an add against the rate limit threw, so the add was refused. Same
+ * rule as a failed add: only the error's name and code, never its message.
+ */
+export function failedRateLimitLogEntry(error: unknown): CartLogEntry {
+  return { event: "cart.add.rate_limit_failed", ...summarizeError(error) };
 }
 
 /**

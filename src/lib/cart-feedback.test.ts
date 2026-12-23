@@ -3,7 +3,10 @@ import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE } from "@/lib/cart";
 import {
   addToCartMessage,
   CART_ERROR_MESSAGE,
+  CART_RATE_LIMITED_MESSAGE,
   failedAddLogEntry,
+  failedRateLimitLogEntry,
+  rateLimitedAddLogEntry,
   failedCountLogEntry,
   failedViewLogEntry,
   rejectedAddLogEntry,
@@ -291,5 +294,96 @@ describe("failedViewLogEntry", () => {
   it("is plain and serializable", () => {
     const entry = failedViewLogEntry(mongoErrorQuotingTheCart());
     expect(structuredClone(entry)).toStrictEqual(entry);
+  });
+});
+
+describe("CART_RATE_LIMITED_MESSAGE", () => {
+  it("is the agreed Turkish sentence", () => {
+    expect(CART_RATE_LIMITED_MESSAGE).toBe(
+      "Çok fazla istek gönderildi. Lütfen biraz sonra tekrar deneyin.",
+    );
+  });
+
+  it("differs from the general error and every refusal message", () => {
+    expect(CART_RATE_LIMITED_MESSAGE).not.toBe(CART_ERROR_MESSAGE);
+    for (const reason of REASONS) {
+      expect(CART_RATE_LIMITED_MESSAGE).not.toBe(addToCartMessage(reason));
+    }
+  });
+});
+
+describe("rateLimitedAddLogEntry", () => {
+  const IP = "203.0.113.7";
+
+  it.each([
+    ["ip", { kind: "ip", ip: IP } as const],
+    ["unknown", { kind: "unknown" } as const],
+    ["local", { kind: "local" } as const],
+  ])("records only the %s bucket kind", (kind, client) => {
+    expect(rateLimitedAddLogEntry(client)).toStrictEqual({
+      event: "cart.add.rate_limited",
+      client: kind,
+    });
+  });
+
+  it("leaves the IP out of the serialized entry", () => {
+    const logged = JSON.stringify(rateLimitedAddLogEntry({ kind: "ip", ip: IP }));
+    expect(logged).not.toContain(IP);
+    expect(logged).not.toMatch(/[0-9a-f]{64}/);
+  });
+
+  it("drops anything else the client object carries", () => {
+    const client = { kind: "ip", ip: IP, guestId: GUEST_ID, sku: SKU } as unknown as {
+      kind: "ip";
+      ip: string;
+    };
+    const entry = rateLimitedAddLogEntry(client);
+    expect(entry).toStrictEqual({ event: "cart.add.rate_limited", client: "ip" });
+    expect(structuredClone(entry)).toStrictEqual(entry);
+  });
+});
+
+describe("failedRateLimitLogEntry", () => {
+  function mongoErrorQuotingTheKey() {
+    const error = new Error(
+      `E11000 duplicate key error collection: ecommerce.rateLimits dup key: { key: "cart-add:ip:203.0.113.7" } mongodb://app:s3cret@db.internal:27017`,
+    );
+    error.name = "MongoServerError";
+    return Object.assign(error, { code: 11000, keyValue: { key: "cart-add:ip:203.0.113.7" } });
+  }
+
+  it("records a failed limit check under its own event with only the name and code", () => {
+    expect(failedRateLimitLogEntry(mongoErrorQuotingTheKey())).toStrictEqual({
+      event: "cart.add.rate_limit_failed",
+      errorName: "MongoServerError",
+      errorCode: 11000,
+    });
+  });
+
+  it("leaves the message, the key, the IP and the connection string out", () => {
+    const logged = JSON.stringify(failedRateLimitLogEntry(mongoErrorQuotingTheKey()));
+    expect(logged).not.toContain("E11000");
+    expect(logged).not.toContain("203.0.113.7");
+    expect(logged).not.toContain("cart-add:");
+    expect(logged).not.toContain("mongodb://");
+    expect(logged).not.toContain("s3cret");
+    expect(logged).not.toContain("message");
+    expect(logged).not.toContain("stack");
+  });
+
+  it.each([
+    ["a string", "rate limit for 203.0.113.7 failed"],
+    ["null", null],
+    ["undefined", undefined],
+  ])("records a thrown value that is %s as an unknown error", (_label, thrown) => {
+    const entry = failedRateLimitLogEntry(thrown);
+    expect(entry).toStrictEqual({ event: "cart.add.rate_limit_failed", errorName: "UnknownError" });
+    expect(JSON.stringify(entry)).not.toContain("203.0.113.7");
+  });
+
+  it("does not change the event of a failed add", () => {
+    const error = mongoErrorQuotingTheKey();
+    expect(failedAddLogEntry(error).event).toBe("cart.add.failed");
+    expect(failedRateLimitLogEntry(error).event).toBe("cart.add.rate_limit_failed");
   });
 });
