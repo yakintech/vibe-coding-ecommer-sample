@@ -2,10 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { CartIndicator, CartIndicatorFallback } from "@/components/store/cart-indicator";
+import { NavLink, NavLinkFallback } from "@/components/store/nav-link";
 import { SearchForm } from "@/components/store/search-form";
 import { StoreFooter } from "@/components/store/store-footer";
 import { CATEGORY_LINKS } from "@/lib/category-page";
-import { CONTACT_PATH } from "@/lib/footer";
+import { ABOUT_PATH, CONTACT_PATH } from "@/lib/footer";
 
 export default function StoreLayout({ children }: LayoutProps<"/">) {
   return (
@@ -22,7 +23,7 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
             className="order-last w-full md:order-none md:w-auto md:max-w-sm md:flex-1"
           />
           <nav aria-label="Ana menü">
-            <ul className="flex items-center gap-2 sm:gap-4">
+            <ul className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 sm:gap-x-4">
               {CATEGORY_LINKS.map((link) => (
                 <li key={link.category}>
                   <Link href={link.href} className={buttonClass({ variant: "ghost" })}>
@@ -30,6 +31,12 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
                   </Link>
                 </li>
               ))}
+              <li>
+                {/* Reads the pathname for aria-current; suspends on pages with an unknown dynamic param. */}
+                <Suspense fallback={<NavLinkFallback href={ABOUT_PATH}>Hakkımızda</NavLinkFallback>}>
+                  <NavLink href={ABOUT_PATH}>Hakkımızda</NavLink>
+                </Suspense>
+              </li>
               <li>
                 <Link href={CONTACT_PATH} className={buttonClass({ variant: "ghost" })}>
                   İletişim
