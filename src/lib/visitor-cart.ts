@@ -1,3 +1,4 @@
+import "server-only";
 import { connection } from "next/server";
 import { failedViewLogEntry } from "@/lib/cart-feedback";
 import { readGuestId } from "@/lib/cart-session";

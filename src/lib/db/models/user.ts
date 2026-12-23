@@ -1,3 +1,4 @@
+import "server-only";
 import { Schema, model, models, type InferSchemaType } from "mongoose";
 
 export const USER_ROLES = ["customer", "admin"] as const;

@@ -1,3 +1,4 @@
+import "server-only";
 import type { PipelineStage } from "mongoose";
 import { SIZES_BY_CATEGORY, type Category } from "@/lib/catalog";
 import { connectDB } from "@/lib/db/connect";
