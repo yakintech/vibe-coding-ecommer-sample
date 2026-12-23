@@ -130,9 +130,12 @@ src/
   app/
     (store)/        # vitrin; ana sayfa (carousel ve ürün listesi), urun/[slug] (ürün detayı), kategori/[slug] (kategori listesi ve sıralama) ve iletisim (gönderilmeyen, yalnızca tasarım olan iletişim formu)
       actions/      # vitrin Server Action'ları; şu an cart (yalnızca misafir sepetine ekleme)
+      error.tsx     # vitrin hata sınırı: genel Türkçe mesaj ve "Tekrar dene"; hata ayrıntısı çizilmez
     ui-kit/         # UI setinin önizleme sayfası (/ui-kit); production'da 404 döner
+    global-error.tsx  # kök layout çökerse devreye giren hata sayfası; kendi html/body'sini taşır
     globals.css     # tasarım token'ları: anlam adlı renkler ve Tailwind tema eşlemesi
     layout.tsx      # kök layout (lang="tr", fontlar)
+    not-found.tsx   # 404 sayfası: ana sayfa ve kategori bağlantıları
   components/
     store/          # vitrin bileşenleri
     ui/             # UI seti: alan bilgisi taşımayan yapı taşları (buton, form alanı, rozet, ikon vb.)
