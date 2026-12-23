@@ -1,3 +1,4 @@
+import "server-only";
 import { Schema, model, models, type InferSchemaType } from "mongoose";
 
 export const ORDER_STATUSES = [

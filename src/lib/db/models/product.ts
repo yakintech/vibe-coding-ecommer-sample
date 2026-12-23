@@ -1,3 +1,4 @@
+import "server-only";
 import { Schema, model, models, type InferSchemaType } from "mongoose";
 import { CATEGORIES } from "@/lib/catalog";
 

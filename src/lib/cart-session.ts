@@ -1,3 +1,4 @@
+import "server-only";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { GUEST_CART_TTL_SECONDS } from "@/lib/cart";

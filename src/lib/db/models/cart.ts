@@ -1,3 +1,4 @@
+import "server-only";
 import { Schema, model, models, type InferSchemaType } from "mongoose";
 import { GUEST_CART_TTL_SECONDS } from "@/lib/cart";
 
