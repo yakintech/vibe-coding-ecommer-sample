@@ -41,6 +41,8 @@ Bir iş, aşağıdaki "İş akışı" bölümündeki dört aşamadan geçmeden b
 
 `pnpm-workspace.yaml` içindeki `allowBuilds` listesi hangi paketlerin kurulum script'i çalıştırabileceğini belirler. Kurulum script'i olan yeni bir bağımlılık eklenirse listede yer alana kadar bütün `pnpm` komutları `ERR_PNPM_IGNORED_BUILDS` ile durur; paketi listeye `true` ya da `false` olarak ekle.
 
+`lib/db`, `lib/services` ve `next/headers` ya da `next/server` kullanan `lib` modülleri `import "server-only"` ile başlar. Bu paket `react-server` koşulu dışında yüklenince hata fırlatır: `scripts/` altındaki bir betik bu modülleri kullanıyorsa `tsx --conditions=react-server` ile çalışır (`db:seed` gibi); Vitest paketi `vitest.config.mts` içinde boş girişe yönlendirir.
+
 ## İş akışı
 
 Kod değiştiren her iş sırayla dört aşamadan geçer: **geliştirme → test → code review → belgeler**. Commit ve PR, dördü de tamamlandıktan sonra gelir.
